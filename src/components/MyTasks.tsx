@@ -3,11 +3,14 @@ import { useBoard } from '../context/BoardContext';
 import { TaskCard } from './TaskCard';
 import { Calendar, CheckCircle2, Plus } from 'lucide-react';
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
-import { DndContext, closestCorners } from '@dnd-kit/core';
+import { DndContext, closestCorners, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 
 export const MyTasks: React.FC = () => {
     const { state, createGlobalTask } = useBoard();
     const [newTaskTitle, setNewTaskTitle] = useState('');
+    const sensors = useSensors(
+        useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+    );
 
     // Flatten all tasks from all workspaces
     const allTasks = state.workspaces.flatMap(workspace =>
@@ -93,7 +96,7 @@ export const MyTasks: React.FC = () => {
                                     </span>
                                 </h2>
 
-                                <DndContext collisionDetection={closestCorners}>
+                                <DndContext sensors={sensors} collisionDetection={closestCorners}>
                                     <SortableContext items={(state.globalTasks || []).map(t => t.id)} strategy={horizontalListSortingStrategy}>
                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                                             {(state.globalTasks || []).map(task => (
@@ -129,7 +132,7 @@ export const MyTasks: React.FC = () => {
                                         </span>
                                     </h2>
 
-                                    <DndContext collisionDetection={closestCorners}>
+                                    <DndContext sensors={sensors} collisionDetection={closestCorners}>
                                         <SortableContext items={workspaceTasks.map(t => t.id)} strategy={horizontalListSortingStrategy}>
                                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                                                 {workspaceTasks.map(task => (
