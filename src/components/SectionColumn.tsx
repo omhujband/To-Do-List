@@ -84,8 +84,8 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
     }
 
     const filteredCards = section.cards.filter(c => {
-        if (!searchQuery.trim()) return true;
-        const query = searchQuery.toLowerCase();
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return true;
         if (c.title.toLowerCase().includes(query)) return true;
         if (c.subtasks.some(st => st.title.toLowerCase().includes(query))) return true;
         return false;
@@ -163,7 +163,9 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
                             </button>
                             {confirmDelete ? (
                                 <div className="px-4 py-2 flex items-center justify-between border-t border-border-hover bg-red-500/10" onClick={(e) => e.stopPropagation()}>
-                                    <span className="text-sm font-medium text-red-500">Sure?</span>
+                                    <span className="text-xs font-medium text-red-500">
+                                        {section.cards.length > 0 ? `Delete (${section.cards.length})?` : 'Sure?'}
+                                    </span>
                                     <div className="flex gap-1">
                                         <button
                                             onClick={(e) => {
