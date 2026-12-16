@@ -1,12 +1,11 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import type { BoardState, Workspace, Section, Card, Subtask } from '../types';
-
-const defaultState: BoardState = {
-    workspaces: [],
-    globalTasks: [],
-    activeWorkspaceId: null,
-    theme: 'ash',
-};
+import {
+    CORRUPTED_BACKUP_KEY,
+    LOCAL_STORAGE_KEY,
+    defaultState,
+    parseSavedBoardState,
+} from '../utils/storage';
 
 type BoardContextType = {
     state: BoardState;
@@ -54,33 +53,54 @@ type BoardContextType = {
 
 const BoardContext = createContext<BoardContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_KEY = 'todo_app_data';
-
 function generateId() {
-    return Math.random().toString(36).substring(2, 9);
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 11)}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
 export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [state, setState] = useState<BoardState>(() => {
+    const [initialLoad] = useState(() => {
         try {
             const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-            if (saved) {
-                const parsed = JSON.parse(saved);
-                // Backward compatibility
-                if (!parsed.globalTasks) parsed.globalTasks = [];
-                if (!parsed.theme || parsed.theme === 'onyx' || parsed.theme === 'emerald' || parsed.theme === 'blush' || parsed.theme === 'pearl') parsed.theme = 'ash';
-                // Reset active workspace on reload to always show dashboard
-                parsed.activeWorkspaceId = null;
-                return parsed;
+            const result = parseSavedBoardState(saved);
+            if (result.corrupted && saved) {
+                console.error('Failed to parse local storage data; preserving backup.');
+                try {
+                    localStorage.setItem(CORRUPTED_BACKUP_KEY, saved);
+                } catch {
+                    // Ignore backup write errors
+                }
             }
-        } catch (e) {
-            console.error('Failed to parse local storage data');
+            return result;
+        } catch (err) {
+            console.error('Failed to read local storage data', err);
+            return { state: defaultState, corrupted: false };
         }
-        return defaultState;
     });
 
+    const [state, setState] = useState<BoardState>(initialLoad.state);
+    const skipInitialPersistRef = useRef(initialLoad.corrupted);
+
     useEffect(() => {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+        if (skipInitialPersistRef.current) {
+            skipInitialPersistRef.current = false;
+            return;
+        }
+        try {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+            console.error('Failed to save local storage data', err);
+        }
     }, [state]);
 
     const setTheme = (theme: string) => {
@@ -88,7 +108,7 @@ export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     const clearAllData = () => {
-        setState({ ...defaultState, theme: state.theme }); // Keep the theme, reset everything else
+        setState(prev => ({ ...defaultState, theme: prev.theme })); // Keep the theme, reset everything else
     };
 
     const updateWorkspace = useCallback((workspaceId: string, updater: (w: Workspace) => Workspace) => {
@@ -314,6 +334,7 @@ export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useBoard = () => {
     const context = useContext(BoardContext);
     if (!context) {

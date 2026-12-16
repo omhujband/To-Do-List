@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Trash2, Palette, AlertTriangle } from 'lucide-react';
 import { useBoard } from '../context/BoardContext';
 import { clsx } from 'clsx';
@@ -20,6 +20,35 @@ const THEMES = [
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
     const { state, setTheme, clearAllData } = useBoard();
     const [isConfirmingClear, setIsConfirmingClear] = useState(false);
+    const modalRef = useRef<HTMLDivElement>(null);
+
+    const onCloseRef = useRef(onClose);
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    });
+
+    useEffect(() => {
+        if (isOpen) {
+            modalRef.current?.focus();
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                onCloseRef.current();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen]);
 
     if (!isOpen) return null;
 
@@ -38,7 +67,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 onClick={onClose}
             />
             <div
-                className="relative w-full max-w-md bg-surface border border-border-main rounded-2xl shadow-2xl overflow-hidden flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200"
+                ref={modalRef}
+                tabIndex={-1}
+                className="relative w-full max-w-md bg-surface border border-border-main rounded-2xl shadow-2xl overflow-hidden flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
             >
                 {/* Header */}
                 <div className="px-6 py-4 border-b border-border-main flex items-center justify-between bg-surface-hover/50">

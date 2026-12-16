@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Trash2, AlignLeft, ListTodo } from 'lucide-react';
-import type { Card, Subtask } from '../types';
+import type { Card } from '../types';
 import { useBoard } from '../context/BoardContext';
 import { clsx } from 'clsx';
 import { SubtaskModal } from './SubtaskModal';
@@ -18,18 +18,19 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
     const [title, setTitle] = useState(card.title);
     const [description, setDescription] = useState(card.description || '');
     const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
-    const [activeSubtask, setActiveSubtask] = useState<Subtask | null>(null);
+    const [activeSubtaskId, setActiveSubtaskId] = useState<string | null>(null);
+    const modalRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        setTitle(card.title);
-        setDescription(card.description || '');
-    }, [card]);
-
-    if (!isOpen) return null;
+    const activeSubtask = activeSubtaskId
+        ? card.subtasks.find((st) => st.id === activeSubtaskId) || null
+        : null;
 
     const handleSave = () => {
-        if (title.trim() !== card.title) {
-            renameCard(workspaceId, sectionId, card.id, title.trim() || 'Untitled Task');
+        const trimmedTitle = title.trim();
+        if (trimmedTitle && trimmedTitle !== card.title) {
+            renameCard(workspaceId, sectionId, card.id, trimmedTitle);
+        } else if (!trimmedTitle) {
+            setTitle(card.title);
         }
         if (description !== (card.description || '')) {
             updateCardDescription(workspaceId, sectionId, card.id, description);
@@ -40,6 +41,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
         handleSave();
         onClose();
     };
+
+    const handleCloseRef = useRef(handleClose);
+    useEffect(() => {
+        handleCloseRef.current = handleClose;
+    });
+
+    useEffect(() => {
+        if (isOpen && !activeSubtask) {
+            modalRef.current?.focus();
+        }
+    }, [isOpen, activeSubtask]);
+
+    useEffect(() => {
+        if (!isOpen || activeSubtask) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                handleCloseRef.current();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen, activeSubtask]);
+
+    if (!isOpen) return null;
 
     const handleAddSubtask = (e: React.FormEvent) => {
         e.preventDefault();
@@ -56,7 +87,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
-            <div className="relative w-full max-w-2xl max-h-[90vh] bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200">
+            <div
+                ref={modalRef}
+                tabIndex={-1}
+                className="relative w-full max-w-2xl max-h-[90vh] bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
+            >
                 <div className="px-6 py-4 border-b border-border-main flex items-center justify-between shrink-0 bg-surface-hover/50">
                     <input
                         type="text"
@@ -119,7 +154,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
                                     />
                                     <div
                                         className="flex-1 cursor-pointer min-w-0 flex flex-col justify-center"
-                                        onClick={() => setActiveSubtask(st)}
+                                        onClick={() => setActiveSubtaskId(st.id)}
                                     >
                                         <span className={clsx('text-sm block truncate transition-colors', st.completed ? 'text-text-muted line-through' : 'text-text-main group-hover:text-primary')}>
                                             {st.title}
@@ -163,8 +198,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
 
             {activeSubtask && (
                 <SubtaskModal
+                    key={activeSubtask.id}
                     isOpen={!!activeSubtask}
-                    onClose={() => setActiveSubtask(null)}
+                    onClose={() => setActiveSubtaskId(null)}
                     subtask={activeSubtask}
                     workspaceId={workspaceId}
                     sectionId={sectionId}

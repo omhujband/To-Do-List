@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import type { Subtask } from '../types';
 import { useBoard } from '../context/BoardContext';
@@ -16,17 +16,14 @@ export const SubtaskModal: React.FC<SubtaskModalProps> = ({ isOpen, onClose, sub
     const { renameSubtask, updateSubtaskDescription } = useBoard();
     const [title, setTitle] = useState(subtask.title);
     const [description, setDescription] = useState(subtask.description || '');
-
-    useEffect(() => {
-        setTitle(subtask.title);
-        setDescription(subtask.description || '');
-    }, [subtask]);
-
-    if (!isOpen) return null;
+    const modalRef = useRef<HTMLDivElement>(null);
 
     const handleSave = () => {
-        if (title.trim() !== subtask.title) {
-            renameSubtask(workspaceId, sectionId, cardId, subtask.id, title.trim() || 'Untitled');
+        const trimmedTitle = title.trim();
+        if (trimmedTitle && trimmedTitle !== subtask.title) {
+            renameSubtask(workspaceId, sectionId, cardId, subtask.id, trimmedTitle);
+        } else if (!trimmedTitle) {
+            setTitle(subtask.title);
         }
         if (description !== (subtask.description || '')) {
             updateSubtaskDescription(workspaceId, sectionId, cardId, subtask.id, description);
@@ -38,10 +35,44 @@ export const SubtaskModal: React.FC<SubtaskModalProps> = ({ isOpen, onClose, sub
         onClose();
     };
 
+    const handleCloseRef = useRef(handleClose);
+    useEffect(() => {
+        handleCloseRef.current = handleClose;
+    });
+
+    useEffect(() => {
+        if (isOpen) {
+            modalRef.current?.focus();
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                handleCloseRef.current();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
-            <div className="relative w-full max-w-lg bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200">
+            <div
+                ref={modalRef}
+                tabIndex={-1}
+                className="relative w-full max-w-lg bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
+            >
                 <div className="px-6 py-4 border-b border-border-main flex items-center justify-between shrink-0 bg-surface-hover/50">
                     <h3 className="text-lg font-bold">Edit Subtask</h3>
                     <button onClick={handleClose} className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-hover rounded-lg transition-colors">

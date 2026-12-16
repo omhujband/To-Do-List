@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useSortable, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Section as SectionType } from '../types';
@@ -21,6 +21,7 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
     const [newCardTitle, setNewCardTitle] = useState('');
     const [menuOpen, setMenuOpen] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const skipBlurRef = useRef(false);
 
     const {
         attributes,
@@ -43,11 +44,24 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
     };
 
     const handleRenameSubmit = () => {
-        if (editedTitle.trim()) {
-            renameSection(workspaceId, section.id, editedTitle.trim());
-            setIsEditingTitle(false);
-            setMenuOpen(false);
+        if (skipBlurRef.current) {
+            skipBlurRef.current = false;
+            return;
         }
+        const trimmed = editedTitle.trim();
+        if (trimmed && trimmed !== section.title) {
+            renameSection(workspaceId, section.id, trimmed);
+        } else {
+            setEditedTitle(section.title);
+        }
+        setIsEditingTitle(false);
+        setMenuOpen(false);
+    };
+
+    const handleCancelRename = () => {
+        skipBlurRef.current = true;
+        setEditedTitle(section.title);
+        setIsEditingTitle(false);
     };
 
     const handleAddCard = (e: React.FormEvent) => {
@@ -59,19 +73,9 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
         }
     };
 
-    if (isDragging) {
-        return (
-            <div
-                ref={setNodeRef}
-                style={style}
-                className={`flex-shrink-0 ${columnWidthClass} rounded-2xl opacity-50 flex flex-col max-h-full border border-border-hover bg-surface transition-all duration-300`}
-            />
-        );
-    }
-
     const filteredCards = section.cards.filter(c => {
-        if (!searchQuery.trim()) return true;
-        const query = searchQuery.toLowerCase();
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return true;
         if (c.title.toLowerCase().includes(query)) return true;
         if (c.subtasks.some(st => st.title.toLowerCase().includes(query))) return true;
         return false;
@@ -81,31 +85,44 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
         <div
             ref={setNodeRef}
             style={style}
-            className={`flex-shrink-0 ${columnWidthClass} rounded-2xl flex flex-col max-h-full transition-all duration-300`}
+            className={`flex-shrink-0 ${columnWidthClass} rounded-2xl flex flex-col max-h-full transition-colors ${
+                isDragging ? 'opacity-30 ring-2 ring-primary/50 bg-surface/50' : ''
+            }`}
         >
             <div
-                {...attributes}
-                {...listeners}
-                className="pb-4 flex items-center justify-between cursor-grab group transition-colors"
+                className="pb-4 flex items-center justify-between group transition-colors"
             >
-                <div className="flex items-center gap-3">
+                <div
+                    {...(!isEditingTitle ? attributes : {})}
+                    {...(!isEditingTitle ? listeners : {})}
+                    className={`flex items-center gap-3 flex-1 min-w-0 ${!isEditingTitle ? 'cursor-grab' : ''}`}
+                >
                     {isEditingTitle ? (
                         <input
                             autoFocus
                             type="text"
                             value={editedTitle}
                             onChange={(e) => setEditedTitle(e.target.value)}
+                            onPointerDown={(e) => e.stopPropagation()}
                             onBlur={handleRenameSubmit}
                             onKeyDown={(e) => {
-                                if (e.key === 'Enter') handleRenameSubmit();
-                                if (e.key === 'Escape') setIsEditingTitle(false);
+                                e.stopPropagation();
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleRenameSubmit();
+                                    skipBlurRef.current = true;
+                                }
+                                if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    handleCancelRename();
+                                }
                             }}
                             className="bg-surface-hover border border-primary rounded px-2 py-1 text-text-main font-bold text-lg focus:outline-none w-32"
                         />
                     ) : (
-                        <h3 className="font-bold text-lg text-text-main">{section.title}</h3>
+                        <h3 className="font-bold text-lg text-text-main truncate">{section.title}</h3>
                     )}
-                    <span className="bg-surface border border-border-main text-text-muted text-xs font-bold px-2 py-0.5 rounded-full">
+                    <span className="bg-surface border border-border-main text-text-muted text-xs font-bold px-2 py-0.5 rounded-full shrink-0">
                         {section.cards.length}
                     </span>
                 </div>
@@ -127,6 +144,8 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
+                                    skipBlurRef.current = false;
+                                    setEditedTitle(section.title);
                                     setIsEditingTitle(true);
                                     setMenuOpen(false);
                                 }}
@@ -136,7 +155,11 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
                             </button>
                             {confirmDelete ? (
                                 <div className="px-4 py-2 flex items-center justify-between border-t border-border-hover bg-red-500/10" onClick={(e) => e.stopPropagation()}>
-                                    <span className="text-sm font-medium text-red-500">Sure?</span>
+                                    <span className="text-xs font-medium text-red-500">
+                                        {section.cards.length > 0
+                                            ? `Delete ${section.cards.length} ${section.cards.length === 1 ? 'task' : 'tasks'}?`
+                                            : 'Sure?'}
+                                    </span>
                                     <div className="flex gap-1">
                                         <button
                                             onClick={(e) => {
