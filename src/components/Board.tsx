@@ -44,8 +44,8 @@ export const Board: React.FC = () => {
     let columnWidthClass = 'w-[340px] flex-shrink-0';
     let addSectionWidthClass = 'w-[320px] flex-shrink-0';
     if (sectionCount >= 3 && sectionCount <= 4) {
-        columnWidthClass = 'flex-1 min-w-[200px]';
-        addSectionWidthClass = 'w-[220px] flex-shrink-0';
+        columnWidthClass = 'flex-1 min-w-[150px]';
+        addSectionWidthClass = 'w-[180px] flex-shrink-0';
     } else if (sectionCount > 4) {
         columnWidthClass = 'w-[300px] flex-shrink-0';
         addSectionWidthClass = 'w-[300px] flex-shrink-0';

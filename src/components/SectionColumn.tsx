@@ -164,7 +164,9 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
                             {confirmDelete ? (
                                 <div className="px-4 py-2 flex items-center justify-between border-t border-border-hover bg-red-500/10" onClick={(e) => e.stopPropagation()}>
                                     <span className="text-xs font-medium text-red-500">
-                                        {section.cards.length > 0 ? `Delete (${section.cards.length})?` : 'Sure?'}
+                                        {section.cards.length > 0
+                                            ? `Delete ${section.cards.length} ${section.cards.length === 1 ? 'task' : 'tasks'}?`
+                                            : 'Sure?'}
                                     </span>
                                     <div className="flex gap-1">
                                         <button
