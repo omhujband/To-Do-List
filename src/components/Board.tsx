@@ -95,6 +95,7 @@ export const Board: React.FC = () => {
                 if (section) {
                     const oldIndex = section.cards.findIndex(c => c.id === activeId);
                     const newIndex = section.cards.findIndex(c => c.id === overId);
+                    if (oldIndex === -1 || newIndex === -1) return;
                     updateCardsWithinSection(activeWorkspace.id, section.id, arrayMove(section.cards, oldIndex, newIndex));
                 }
             } else {
@@ -102,8 +103,9 @@ export const Board: React.FC = () => {
                 const oSection = activeWorkspace.sections.find(s => s.id === overSectionId);
 
                 if (aSection && oSection) {
-                    const activeCard = aSection.cards.find(c => c.id === activeId)!;
+                    const activeCard = aSection.cards.find(c => c.id === activeId);
                     const overIndex = oSection.cards.findIndex(c => c.id === overId);
+                    if (!activeCard || overIndex === -1) return;
 
                     const newActiveCards = aSection.cards.filter(c => c.id !== activeId);
                     const newOverCards = [
@@ -125,7 +127,8 @@ export const Board: React.FC = () => {
                 const aSection = activeWorkspace.sections.find(s => s.id === activeSectionId);
                 const oSection = activeWorkspace.sections.find(s => s.id === overSectionId);
                 if (aSection && oSection) {
-                    const activeCard = aSection.cards.find(c => c.id === activeId)!;
+                    const activeCard = aSection.cards.find(c => c.id === activeId);
+                    if (!activeCard) return;
                     const newActiveCards = aSection.cards.filter(c => c.id !== activeId);
                     const newOverCards = [...oSection.cards, activeCard];
 
@@ -153,6 +156,7 @@ export const Board: React.FC = () => {
         if (isActiveSection && over.data.current?.type === 'Section') {
             const oldIndex = activeWorkspace.sections.findIndex(s => s.id === activeId);
             const newIndex = activeWorkspace.sections.findIndex(s => s.id === overId);
+            if (oldIndex === -1 || newIndex === -1) return;
 
             reorderSections(activeWorkspace.id, arrayMove(activeWorkspace.sections, oldIndex, newIndex));
         }
