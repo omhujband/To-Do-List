@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Card as CardType } from '../types';
@@ -18,6 +18,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
     const [isEditingTitle, setIsEditingTitle] = useState(false);
     const [editedTitle, setEditedTitle] = useState(card.title);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const skipBlurRef = useRef(false);
 
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: card.id,
@@ -37,10 +38,23 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
     const progressPercent = totalSubtasks > 0 ? (completedSubtasks / totalSubtasks) * 100 : 0;
 
     const handleRenameSubmit = () => {
-        if (editedTitle.trim()) {
-            renameCard(workspaceId, sectionId, card.id, editedTitle.trim());
-            setIsEditingTitle(false);
+        if (skipBlurRef.current) {
+            skipBlurRef.current = false;
+            return;
         }
+        const trimmed = editedTitle.trim();
+        if (trimmed && trimmed !== card.title) {
+            renameCard(workspaceId, sectionId, card.id, trimmed);
+        } else {
+            setEditedTitle(card.title);
+        }
+        setIsEditingTitle(false);
+    };
+
+    const handleCancelRename = () => {
+        skipBlurRef.current = true;
+        setEditedTitle(card.title);
+        setIsEditingTitle(false);
     };
 
     if (isDragging) {
@@ -78,10 +92,19 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
                                 type="text"
                                 value={editedTitle}
                                 onChange={(e) => setEditedTitle(e.target.value)}
+                                onPointerDown={(e) => e.stopPropagation()}
                                 onBlur={handleRenameSubmit}
                                 onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleRenameSubmit();
-                                    if (e.key === 'Escape') setIsEditingTitle(false);
+                                    e.stopPropagation();
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleRenameSubmit();
+                                        skipBlurRef.current = true;
+                                    }
+                                    if (e.key === 'Escape') {
+                                        e.preventDefault();
+                                        handleCancelRename();
+                                    }
                                 }}
                                 className="flex-1 bg-surface-hover border border-primary rounded px-2 py-1 text-text-main text-sm focus:outline-none"
                             />
@@ -95,7 +118,11 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
                 {!isEditingTitle && (
                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                         <button
-                            onClick={() => setIsEditingTitle(true)}
+                            onClick={() => {
+                                skipBlurRef.current = false;
+                                setEditedTitle(card.title);
+                                setIsEditingTitle(true);
+                            }}
                             className="p-1 text-text-muted hover:text-text-main hover:bg-surface-hover rounded"
                         >
                             <Pencil className="w-4 h-4" />

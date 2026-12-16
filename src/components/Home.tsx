@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useBoard } from '../context/BoardContext';
 import { Plus, Settings, Trash2, Search, MoreVertical, Rocket } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -24,6 +24,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
     const [editingTitle, setEditingTitle] = useState('');
     const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const skipBlurRef = useRef(false);
 
     const handleCreate = (e: React.FormEvent) => {
         e.preventDefault();
@@ -34,12 +35,25 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
         }
     };
 
-    const handleRename = (id: string) => {
-        if (editingTitle.trim()) {
-            renameWorkspace(id, editingTitle.trim());
-            setEditingId(null);
-            setActiveMenuId(null);
+    const handleRename = (id: string, originalTitle: string) => {
+        if (skipBlurRef.current) {
+            skipBlurRef.current = false;
+            return;
         }
+        const trimmed = editingTitle.trim();
+        if (trimmed && trimmed !== originalTitle) {
+            renameWorkspace(id, trimmed);
+        } else {
+            setEditingTitle(originalTitle);
+        }
+        setEditingId(null);
+        setActiveMenuId(null);
+    };
+
+    const handleCancelRename = (originalTitle: string) => {
+        skipBlurRef.current = true;
+        setEditingTitle(originalTitle);
+        setEditingId(null);
     };
 
     return (
@@ -81,6 +95,12 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                                 placeholder="Workspace Name..."
                                 value={newTitle}
                                 onChange={(e) => setNewTitle(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        setIsCreating(false);
+                                        setNewTitle('');
+                                    }
+                                }}
                                 className="bg-surface border border-primary text-text-main rounded-lg px-4 py-2 focus:outline-none"
                             />
                             <button type="submit" disabled={!newTitle.trim()} className="bg-primary hover:bg-primary-hover text-white disabled:opacity-50 px-4 py-2 rounded-lg text-sm font-semibold">
@@ -146,8 +166,10 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                                                     <button
                                                         onClick={(e) => {
                                                             e.stopPropagation();
+                                                            skipBlurRef.current = false;
                                                             setEditingId(ws.id);
                                                             setEditingTitle(ws.title);
+                                                            setActiveMenuId(null);
                                                         }}
                                                         className="w-full text-left px-4 py-2 text-sm text-text-muted hover:bg-surface-hover hover:text-text-main flex items-center gap-2"
                                                     >
@@ -169,13 +191,26 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
 
                                     <div>
                                         {editingId === ws.id ? (
-                                            <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); handleRename(ws.id); }}>
+                                            <form
+                                                onClick={(e) => e.stopPropagation()}
+                                                onSubmit={(e) => {
+                                                    e.preventDefault();
+                                                    handleRename(ws.id, ws.title);
+                                                    skipBlurRef.current = true;
+                                                }}
+                                            >
                                                 <input
                                                     autoFocus
                                                     type="text"
                                                     value={editingTitle}
                                                     onChange={(e) => setEditingTitle(e.target.value)}
-                                                    onBlur={() => handleRename(ws.id)}
+                                                    onBlur={() => handleRename(ws.id, ws.title)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Escape') {
+                                                            e.preventDefault();
+                                                            handleCancelRename(ws.title);
+                                                        }
+                                                    }}
                                                     className="w-full bg-surface-hover border border-primary text-text-main rounded px-2 py-1 text-lg font-bold focus:outline-none mb-1"
                                                 />
                                             </form>
