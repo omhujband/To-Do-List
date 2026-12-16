@@ -46,7 +46,7 @@ const AppContent: React.FC = () => {
         setActiveTab={handleTabChange}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
-      <div className="flex-1 overflow-auto bg-base">
+      <div className="flex-1 min-w-0 overflow-auto bg-base">
         {content}
       </div>
 

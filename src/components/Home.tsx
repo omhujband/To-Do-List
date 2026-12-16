@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useBoard } from '../context/BoardContext';
-import { Plus, Settings, Trash2, Search, MoreVertical, Rocket } from 'lucide-react';
+import { Plus, Settings, Trash2, Search, MoreVertical, Rocket, X } from 'lucide-react';
 import { clsx } from 'clsx';
 
 // Predefined gradient classes for workspace cards to give that premium look
@@ -23,6 +23,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editingTitle, setEditingTitle] = useState('');
     const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+    const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const skipBlurRef = useRef(false);
 
@@ -67,8 +68,18 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                         placeholder="Search workspaces..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full bg-surface border border-border-main rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-primary text-text-main placeholder-text-muted transition-colors"
+                        className="w-full bg-surface border border-border-main rounded-lg pl-10 pr-9 py-2 text-sm focus:outline-none focus:border-primary text-text-main placeholder-text-muted transition-colors"
                     />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main p-0.5 rounded"
+                            title="Clear search"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    )}
                 </div>
                 <div className="flex items-center gap-6">
                     <button
@@ -129,9 +140,6 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                             {state.workspaces.length} ACTIVE
                         </span>
                     </div>
-                    <button className="text-primary hover:text-primary-hover text-sm font-semibold transition-colors">
-                        View all
-                    </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-12">
@@ -154,6 +162,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                                             <button
                                                 onClick={(e) => {
                                                     e.stopPropagation();
+                                                    setConfirmDeleteId(null);
                                                     setActiveMenuId(activeMenuId === ws.id ? null : ws.id);
                                                 }}
                                                 className="w-8 h-8 rounded-lg bg-black/20 hover:bg-black/40 backdrop-blur-sm flex items-center justify-center transition-colors text-white"
@@ -175,15 +184,43 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                                                     >
                                                         <Settings className="w-4 h-4" /> Rename
                                                     </button>
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            deleteWorkspace(ws.id);
-                                                        }}
-                                                        className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-500/10 flex items-center gap-2 border-t border-border-main"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" /> Delete
-                                                    </button>
+                                                    {confirmDeleteId === ws.id ? (
+                                                        <div className="px-3 py-2 flex items-center justify-between border-t border-border-main bg-red-500/10" onClick={(e) => e.stopPropagation()}>
+                                                            <span className="text-xs font-medium text-red-500">Delete?</span>
+                                                            <div className="flex gap-1">
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        deleteWorkspace(ws.id);
+                                                                        setConfirmDeleteId(null);
+                                                                        setActiveMenuId(null);
+                                                                    }}
+                                                                    className="px-2 py-1 text-xs bg-red-600 hover:bg-red-700 text-white rounded"
+                                                                >
+                                                                    Yes
+                                                                </button>
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setConfirmDeleteId(null);
+                                                                    }}
+                                                                    className="px-2 py-1 text-xs bg-surface border border-border-main hover:bg-surface-hover text-text-main rounded"
+                                                                >
+                                                                    No
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setConfirmDeleteId(ws.id);
+                                                            }}
+                                                            className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-500/10 flex items-center gap-2 border-t border-border-main"
+                                                        >
+                                                            <Trash2 className="w-4 h-4" /> Delete
+                                                        </button>
+                                                    )}
                                                 </div>
                                             )}
                                         </div>
