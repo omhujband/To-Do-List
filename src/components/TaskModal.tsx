@@ -21,14 +21,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
     const [activeSubtaskId, setActiveSubtaskId] = useState<string | null>(null);
     const modalRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (isOpen) {
-            modalRef.current?.focus();
-        }
-    }, [isOpen]);
-
-    if (!isOpen) return null;
-
     const activeSubtask = activeSubtaskId
         ? card.subtasks.find((st) => st.id === activeSubtaskId) || null
         : null;
@@ -50,6 +42,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
         onClose();
     };
 
+    const handleCloseRef = useRef(handleClose);
+    useEffect(() => {
+        handleCloseRef.current = handleClose;
+    });
+
+    useEffect(() => {
+        if (isOpen && !activeSubtask) {
+            modalRef.current?.focus();
+        }
+    }, [isOpen, activeSubtask]);
+
+    useEffect(() => {
+        if (!isOpen || activeSubtask) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                handleCloseRef.current();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen, activeSubtask]);
+
+    if (!isOpen) return null;
+
     const handleAddSubtask = (e: React.FormEvent) => {
         e.preventDefault();
         if (newSubtaskTitle.trim()) {
@@ -68,12 +90,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
             <div
                 ref={modalRef}
                 tabIndex={-1}
-                onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                        e.stopPropagation();
-                        handleClose();
-                    }
-                }}
                 className="relative w-full max-w-2xl max-h-[90vh] bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
             >
                 <div className="px-6 py-4 border-b border-border-main flex items-center justify-between shrink-0 bg-surface-hover/50">

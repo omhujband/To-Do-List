@@ -18,14 +18,6 @@ export const SubtaskModal: React.FC<SubtaskModalProps> = ({ isOpen, onClose, sub
     const [description, setDescription] = useState(subtask.description || '');
     const modalRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (isOpen) {
-            modalRef.current?.focus();
-        }
-    }, [isOpen]);
-
-    if (!isOpen) return null;
-
     const handleSave = () => {
         const trimmedTitle = title.trim();
         if (trimmedTitle && trimmedTitle !== subtask.title) {
@@ -43,18 +35,42 @@ export const SubtaskModal: React.FC<SubtaskModalProps> = ({ isOpen, onClose, sub
         onClose();
     };
 
+    const handleCloseRef = useRef(handleClose);
+    useEffect(() => {
+        handleCloseRef.current = handleClose;
+    });
+
+    useEffect(() => {
+        if (isOpen) {
+            modalRef.current?.focus();
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                handleCloseRef.current();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen]);
+
+    if (!isOpen) return null;
+
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
             <div
                 ref={modalRef}
                 tabIndex={-1}
-                onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                        e.stopPropagation();
-                        handleClose();
-                    }
-                }}
                 className="relative w-full max-w-lg bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
             >
                 <div className="px-6 py-4 border-b border-border-main flex items-center justify-between shrink-0 bg-surface-hover/50">
