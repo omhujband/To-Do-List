@@ -57,23 +57,18 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
         setIsEditingTitle(false);
     };
 
-    if (isDragging) {
-        return (
-            <div
-                ref={setNodeRef}
-                style={style}
-                className="bg-surface border-2 border-primary rounded-xl p-4 opacity-50"
-            />
-        );
-    }
-
     return (
         <>
             <div
                 ref={setNodeRef}
                 style={style}
-                onClick={() => !isEditingTitle && setIsModalOpen(true)}
-                className="bg-surface border border-border-main rounded-xl p-4 group cursor-pointer hover:border-border-hover transition-colors shadow-sm"
+                onClick={() => !isEditingTitle && !isDragging && setIsModalOpen(true)}
+                className={clsx(
+                    'bg-surface border rounded-xl p-4 group cursor-pointer transition-colors shadow-sm',
+                    isDragging
+                        ? 'opacity-30 border-primary ring-2 ring-primary/50'
+                        : 'border-border-main hover:border-border-hover'
+                )}
             >
                 <div className="flex items-start gap-2 mb-3">
                     <div

@@ -73,16 +73,6 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
         }
     };
 
-    if (isDragging) {
-        return (
-            <div
-                ref={setNodeRef}
-                style={style}
-                className={`flex-shrink-0 ${columnWidthClass} rounded-2xl opacity-50 flex flex-col max-h-full border border-border-hover bg-surface transition-all duration-300`}
-            />
-        );
-    }
-
     const filteredCards = section.cards.filter(c => {
         const query = searchQuery.trim().toLowerCase();
         if (!query) return true;
@@ -95,7 +85,9 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
         <div
             ref={setNodeRef}
             style={style}
-            className={`flex-shrink-0 ${columnWidthClass} rounded-2xl flex flex-col max-h-full transition-all duration-300`}
+            className={`flex-shrink-0 ${columnWidthClass} rounded-2xl flex flex-col max-h-full transition-colors ${
+                isDragging ? 'opacity-30 ring-2 ring-primary/50 bg-surface/50' : ''
+            }`}
         >
             <div
                 className="pb-4 flex items-center justify-between group transition-colors"

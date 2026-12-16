@@ -1,20 +1,30 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { useBoard } from '../context/BoardContext';
 import { ArrowLeft, Plus, Search, LayoutGrid, X } from 'lucide-react';
 import {
     DndContext,
     DragOverlay,
+    closestCenter,
     closestCorners,
+    getFirstCollision,
+    pointerWithin,
+    rectIntersection,
     KeyboardSensor,
     PointerSensor,
     useSensor,
     useSensors,
 } from '@dnd-kit/core';
-import type { DragStartEvent, DragOverEvent, DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, horizontalListSortingStrategy } from '@dnd-kit/sortable';
+import type { CollisionDetection, DragStartEvent, DragOverEvent, DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { SectionColumn } from './SectionColumn';
 import { TaskCard } from './TaskCard';
 import type { Card, Section } from '../types';
+import {
+    getCrossSectionInsertIndex,
+    moveCardAcrossSections,
+    reorderSameSectionCards,
+    reorderSectionsById,
+} from '../utils/dnd';
 
 export const Board: React.FC = () => {
     const { state, openWorkspace, reorderSections, updateCardsWithinSection, moveCardBetweenSections, createSection, createCard } = useBoard();
@@ -35,6 +45,51 @@ export const Board: React.FC = () => {
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
     );
+
+    const kanbanCollisionDetection: CollisionDetection = useCallback((args) => {
+        const activeType = args.active.data.current?.type;
+
+        if (activeType === 'Section') {
+            const sectionContainers = args.droppableContainers.filter(
+                (container) => container.data.current?.type === 'Section'
+            );
+            return closestCenter({
+                ...args,
+                droppableContainers: sectionContainers,
+            });
+        }
+
+        const pointerCollisions = pointerWithin(args);
+        const intersections = pointerCollisions.length > 0 ? pointerCollisions : rectIntersection(args);
+        const overId = getFirstCollision(intersections, 'id');
+
+        if (overId != null) {
+            const overSection = activeWorkspace?.sections.find((s) => s.id === overId);
+            if (overSection && overSection.cards.length > 0) {
+                const cardContainers = args.droppableContainers.filter((container) =>
+                    overSection.cards.some((c) => c.id === container.id)
+                );
+                if (cardContainers.length > 0) {
+                    const lastCardId = overSection.cards[overSection.cards.length - 1].id;
+                    const lastCardRect = args.droppableRects.get(lastCardId);
+                    const pointerY = args.pointerCoordinates?.y;
+                    if (lastCardRect && pointerY != null && pointerY > lastCardRect.top + lastCardRect.height) {
+                        return [{ id: overId }];
+                    }
+                    const closestCard = closestCorners({
+                        ...args,
+                        droppableContainers: cardContainers,
+                    });
+                    if (closestCard.length > 0) {
+                        return [{ id: closestCard[0].id }];
+                    }
+                }
+            }
+            return [{ id: overId }];
+        }
+
+        return closestCorners(args);
+    }, [activeWorkspace]);
 
     if (!activeWorkspace) {
         return <div className="text-text-main p-8">Workspace not found</div>;
@@ -98,9 +153,9 @@ export const Board: React.FC = () => {
     const onDragOver = (event: DragOverEvent) => {
         const { active, over } = event;
         if (!over) return;
-        const activeId = active.id;
-        const overId = over.id;
-        if (activeId === overId) return;
+        const activeIdStr = String(active.id);
+        const overIdStr = String(over.id);
+        if (activeIdStr === overIdStr) return;
 
         const isActiveCard = active.data.current?.type === 'Card';
         const isOverCard = over.data.current?.type === 'Card';
@@ -108,55 +163,62 @@ export const Board: React.FC = () => {
 
         if (!isActiveCard) return;
 
-        if (isActiveCard && isOverCard) {
-            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeId))?.id;
-            const overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overId))?.id;
+        if (isOverCard) {
+            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeIdStr))?.id;
+            const overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overIdStr))?.id;
 
             if (!activeSectionId || !overSectionId) return;
 
             if (activeSectionId === overSectionId) {
                 const section = activeWorkspace.sections.find(s => s.id === activeSectionId);
                 if (section) {
-                    const oldIndex = section.cards.findIndex(c => c.id === activeId);
-                    const newIndex = section.cards.findIndex(c => c.id === overId);
-                    if (oldIndex === -1 || newIndex === -1) return;
-                    updateCardsWithinSection(activeWorkspace.id, section.id, arrayMove(section.cards, oldIndex, newIndex));
+                    const nextCards = reorderSameSectionCards(section.cards, activeIdStr, overIdStr);
+                    if (nextCards !== section.cards) {
+                        updateCardsWithinSection(activeWorkspace.id, section.id, nextCards);
+                    }
                 }
             } else {
                 const aSection = activeWorkspace.sections.find(s => s.id === activeSectionId);
                 const oSection = activeWorkspace.sections.find(s => s.id === overSectionId);
 
                 if (aSection && oSection) {
-                    const activeCard = aSection.cards.find(c => c.id === activeId);
-                    const overIndex = oSection.cards.findIndex(c => c.id === overId);
-                    if (!activeCard || overIndex === -1) return;
+                    const overIndex = oSection.cards.findIndex(c => c.id === overIdStr);
+                    if (overIndex === -1) return;
 
-                    const newActiveCards = aSection.cards.filter(c => c.id !== activeId);
-                    const newOverCards = [
-                        ...oSection.cards.slice(0, overIndex),
-                        activeCard,
-                        ...oSection.cards.slice(overIndex)
-                    ];
-
-                    moveCardBetweenSections(activeWorkspace.id, activeSectionId, overSectionId, newActiveCards, newOverCards);
+                    const insertIndex = getCrossSectionInsertIndex(
+                        overIndex,
+                        over.rect,
+                        active.rect.current.translated,
+                        oSection.cards.length
+                    );
+                    const { sourceCards, targetCards } = moveCardAcrossSections(
+                        aSection.cards,
+                        oSection.cards,
+                        activeIdStr,
+                        insertIndex
+                    );
+                    if (sourceCards !== aSection.cards || targetCards !== oSection.cards) {
+                        moveCardBetweenSections(activeWorkspace.id, activeSectionId, overSectionId, sourceCards, targetCards);
+                    }
                 }
             }
-        }
-
-        if (isActiveCard && isOverSection) {
-            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeId))?.id;
-            const overSectionId = overId as string;
+        } else if (isOverSection) {
+            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeIdStr))?.id;
+            const overSectionId = overIdStr;
 
             if (activeSectionId && activeSectionId !== overSectionId) {
                 const aSection = activeWorkspace.sections.find(s => s.id === activeSectionId);
                 const oSection = activeWorkspace.sections.find(s => s.id === overSectionId);
                 if (aSection && oSection) {
-                    const activeCard = aSection.cards.find(c => c.id === activeId);
-                    if (!activeCard) return;
-                    const newActiveCards = aSection.cards.filter(c => c.id !== activeId);
-                    const newOverCards = [...oSection.cards, activeCard];
-
-                    moveCardBetweenSections(activeWorkspace.id, activeSectionId, overSectionId, newActiveCards, newOverCards);
+                    const { sourceCards, targetCards } = moveCardAcrossSections(
+                        aSection.cards,
+                        oSection.cards,
+                        activeIdStr,
+                        oSection.cards.length
+                    );
+                    if (sourceCards !== aSection.cards || targetCards !== oSection.cards) {
+                        moveCardBetweenSections(activeWorkspace.id, activeSectionId, overSectionId, sourceCards, targetCards);
+                    }
                 }
             }
         }
@@ -181,27 +243,39 @@ export const Board: React.FC = () => {
         const { active, over } = event;
         if (!over) return;
 
-        const activeId = active.id;
-        const overId = over.id;
+        const activeIdStr = String(active.id);
+        const overIdStr = String(over.id);
 
-        if (activeId === overId) return;
+        if (activeIdStr === overIdStr) return;
 
         const isActiveSection = active.data.current?.type === 'Section';
+        const isActiveCard = active.data.current?.type === 'Card';
 
         if (isActiveSection) {
             let overSectionId: string | undefined;
             if (over.data.current?.type === 'Section') {
-                overSectionId = overId as string;
+                overSectionId = overIdStr;
             } else if (over.data.current?.type === 'Card') {
-                overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overId))?.id;
+                overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overIdStr))?.id;
             }
-            if (!overSectionId || overSectionId === activeId) return;
+            if (!overSectionId || overSectionId === activeIdStr) return;
 
-            const oldIndex = activeWorkspace.sections.findIndex(s => s.id === activeId);
-            const newIndex = activeWorkspace.sections.findIndex(s => s.id === overSectionId);
-            if (oldIndex === -1 || newIndex === -1) return;
-
-            reorderSections(activeWorkspace.id, arrayMove(activeWorkspace.sections, oldIndex, newIndex));
+            const nextSections = reorderSectionsById(activeWorkspace.sections, activeIdStr, overSectionId);
+            if (nextSections !== activeWorkspace.sections) {
+                reorderSections(activeWorkspace.id, nextSections);
+            }
+        } else if (isActiveCard && over.data.current?.type === 'Card') {
+            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeIdStr))?.id;
+            const overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overIdStr))?.id;
+            if (activeSectionId && activeSectionId === overSectionId) {
+                const section = activeWorkspace.sections.find(s => s.id === activeSectionId);
+                if (section) {
+                    const nextCards = reorderSameSectionCards(section.cards, activeIdStr, overIdStr);
+                    if (nextCards !== section.cards) {
+                        updateCardsWithinSection(activeWorkspace.id, section.id, nextCards);
+                    }
+                }
+            }
         }
     };
 
@@ -343,7 +417,7 @@ export const Board: React.FC = () => {
                 )}
                 <DndContext
                     sensors={sensors}
-                    collisionDetection={closestCorners}
+                    collisionDetection={kanbanCollisionDetection}
                     onDragStart={onDragStart}
                     onDragOver={onDragOver}
                     onDragEnd={onDragEnd}
