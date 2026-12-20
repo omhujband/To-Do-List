@@ -115,12 +115,15 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
 
                 <div className="relative">
                     <button
+                        type="button"
+                        aria-label={`Section options for ${section.title}`}
+                        aria-expanded={menuOpen}
                         onClick={(e) => {
                             e.stopPropagation();
                             setMenuOpen(!menuOpen);
                             setConfirmDelete(false);
                         }}
-                        className="p-1 text-text-muted hover:text-text-main transition-colors"
+                        className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors"
                     >
                         <MoreHorizontal className="w-5 h-5" />
                     </button>
@@ -182,12 +185,18 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto pb-4 min-h-[150px] space-y-4 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto pb-4 min-h-[150px] space-y-3 custom-scrollbar">
                 <SortableContext items={filteredCards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
                     {filteredCards.map((card) => (
                         <TaskCard key={card.id} card={card} workspaceId={workspaceId} sectionId={section.id} />
                     ))}
                 </SortableContext>
+
+                {section.cards.length === 0 && !searchQuery.trim() && !isAddingCard && (
+                    <div className="rounded-xl border border-dashed border-border-main/70 px-3 py-5 text-center text-xs text-text-muted">
+                        No tasks yet — add or drop one here
+                    </div>
+                )}
 
                 {isAddingCard ? (
                     <form onSubmit={handleAddCard} className="mt-2 bg-surface p-3 rounded-2xl border border-primary">
