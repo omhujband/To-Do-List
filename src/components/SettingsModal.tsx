@@ -34,49 +34,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
             <div
                 className="absolute inset-0 bg-black/60 backdrop-blur-sm"
                 onClick={onClose}
             />
             <div
                 ref={modalRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="settings-modal-title"
                 tabIndex={-1}
-                className="relative w-full max-w-md bg-surface border border-border-main rounded-2xl shadow-2xl overflow-hidden flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
+                className="relative w-full max-w-md max-h-[90vh] bg-surface border border-border-main rounded-2xl shadow-2xl overflow-hidden flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
             >
                 {/* Header */}
-                <div className="px-6 py-4 border-b border-border-main flex items-center justify-between bg-surface-hover/50">
-                    <h2 className="text-xl font-bold flex items-center gap-2">
+                <div className="px-4 sm:px-6 py-4 border-b border-border-main flex items-center justify-between bg-surface-hover/50">
+                    <h2 id="settings-modal-title" className="text-lg sm:text-xl font-bold flex items-center gap-2">
                         <Palette className="w-5 h-5 text-primary" />
                         Settings & Appearance
                     </h2>
                     <button
+                        type="button"
                         onClick={onClose}
+                        aria-label="Close settings modal"
                         className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-hover rounded-lg transition-colors"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                <div className="p-6 overflow-y-auto space-y-8 custom-scrollbar">
+                <div className="p-4 sm:p-6 overflow-y-auto space-y-8 custom-scrollbar">
                     {/* Theme Section */}
                     <section>
                         <h3 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-4">
                             Color Theme
                         </h3>
-                        <div className="grid grid-cols-5 gap-3">
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                             {THEMES.map((theme) => {
                                 const isActive = state.theme === theme.id;
                                 return (
                                     <button
                                         key={theme.id}
+                                        type="button"
+                                        aria-pressed={isActive}
                                         onClick={() => setTheme(theme.id)}
                                         className="flex flex-col items-center gap-2 group"
                                     >
                                         <div
                                             className={clsx(
-                                                "w-12 h-12 rounded-full border-2 transition-all p-0.5",
-                                                isActive ? "border-primary scale-110 shadow-lg" : "border-transparent border-border-main hover:scale-105"
+                                                "w-11 h-11 rounded-full border-2 transition-all p-0.5",
+                                                isActive ? "border-primary scale-105 shadow-md" : "border-border-main hover:border-border-hover hover:scale-105"
                                             )}
                                         >
                                             <div
