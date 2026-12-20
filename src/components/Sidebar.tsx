@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layout, CheckCircle2, Settings, CheckSquare, X } from 'lucide-react';
+import { Layout, CheckCircle2, Settings, CheckSquare, X, FileText } from 'lucide-react';
 import { useBoard } from '../context/BoardContext';
 import { clsx } from 'clsx';
 
@@ -23,6 +23,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const navItems = [
         { id: 'dashboard', label: 'Dashboard', icon: Layout },
         { id: 'my-tasks', label: 'My Tasks', icon: CheckCircle2 },
+        { id: 'notes', label: 'Notes', icon: FileText },
     ];
 
     const handleNavClick = (id: string) => {
