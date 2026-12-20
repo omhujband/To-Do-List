@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { Subtask } from '../types';
 import { useBoard } from '../context/BoardContext';
+import { useModalKeyboard } from '../hooks/useModalKeyboard';
 
 interface SubtaskModalProps {
     isOpen: boolean;
@@ -16,7 +17,6 @@ export const SubtaskModal: React.FC<SubtaskModalProps> = ({ isOpen, onClose, sub
     const { renameSubtask, updateSubtaskDescription } = useBoard();
     const [title, setTitle] = useState(subtask.title);
     const [description, setDescription] = useState(subtask.description || '');
-    const modalRef = useRef<HTMLDivElement>(null);
 
     const handleSave = () => {
         const trimmedTitle = title.trim();
@@ -35,33 +35,10 @@ export const SubtaskModal: React.FC<SubtaskModalProps> = ({ isOpen, onClose, sub
         onClose();
     };
 
-    const handleCloseRef = useRef(handleClose);
-    useEffect(() => {
-        handleCloseRef.current = handleClose;
+    const modalRef = useModalKeyboard({
+        isOpen,
+        onClose: handleClose,
     });
-
-    useEffect(() => {
-        if (isOpen) {
-            modalRef.current?.focus();
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                handleCloseRef.current();
-            }
-        };
-
-        document.addEventListener('keydown', handleKeyDown);
-        return () => {
-            document.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [isOpen]);
 
     if (!isOpen) return null;
 
