@@ -13,14 +13,7 @@ const AppContent: React.FC = () => {
 
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
-    if (tab !== 'dashboard') {
-      openWorkspace(null);
-    } else {
-        // Option to reset workspace when clicking dashboard, or keep it if they want to go back to dashboard. 
-        // The instructions say: "When a user navigates to a different page through the sidebar, the currently open workspace board must fully transition out of view".
-        // It's safest to just clear it whenever a tab is clicked, even dashboard. 
-        openWorkspace(null);
-    }
+    openWorkspace(null);
   };
 
   let content;
