@@ -1,95 +1,49 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useBoard } from '../context/BoardContext';
-import { ArrowLeft, Plus, Search, LayoutGrid, X } from 'lucide-react';
-import {
-    DndContext,
-    DragOverlay,
-    closestCenter,
-    closestCorners,
-    getFirstCollision,
-    pointerWithin,
-    rectIntersection,
-    KeyboardSensor,
-    PointerSensor,
-    useSensor,
-    useSensors,
-} from '@dnd-kit/core';
-import type { CollisionDetection, DragStartEvent, DragOverEvent, DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, sortableKeyboardCoordinates, horizontalListSortingStrategy } from '@dnd-kit/sortable';
+import { ArrowLeft, Plus, LayoutGrid } from 'lucide-react';
+import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { SectionColumn } from './SectionColumn';
 import { TaskCard } from './TaskCard';
-import type { Card, Section } from '../types';
-import {
-    getCrossSectionInsertIndex,
-    moveCardAcrossSections,
-    reorderSameSectionCards,
-    reorderSectionsById,
-} from '../utils/dnd';
+import { SearchInput } from './SearchInput';
+import { useBoardDnd } from '../hooks/useBoardDnd';
+import { workspaceHasSearchMatches } from '../utils/search';
 
 export const Board: React.FC = () => {
-    const { state, openWorkspace, reorderSections, updateCardsWithinSection, moveCardBetweenSections, createSection, createCard } = useBoard();
-    const [activeId, setActiveId] = useState<string | null>(null);
-    const [activeCard, setActiveCard] = useState<Card | null>(null);
-    const [activeSection, setActiveSection] = useState<Section | null>(null);
+    const {
+        state,
+        openWorkspace,
+        reorderSections,
+        updateCardsWithinSection,
+        moveCardBetweenSections,
+        createSection,
+        createCard,
+    } = useBoard();
     const [isAddingSection, setIsAddingSection] = useState(false);
     const [newSectionTitle, setNewSectionTitle] = useState('');
     const [isAddingQuickTask, setIsAddingQuickTask] = useState(false);
     const [quickTaskTitle, setQuickTaskTitle] = useState('');
     const [quickTaskSectionId, setQuickTaskSectionId] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
-    const dragStartSectionsRef = useRef<Section[] | null>(null);
 
     const activeWorkspace = state.workspaces.find((w) => w.id === state.activeWorkspaceId);
 
-    const sensors = useSensors(
-        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-    );
-
-    const kanbanCollisionDetection: CollisionDetection = useCallback((args) => {
-        const activeType = args.active.data.current?.type;
-
-        if (activeType === 'Section') {
-            const sectionContainers = args.droppableContainers.filter(
-                (container) => container.data.current?.type === 'Section'
-            );
-            return closestCenter({
-                ...args,
-                droppableContainers: sectionContainers,
-            });
-        }
-
-        const pointerCollisions = pointerWithin(args);
-        const intersections = pointerCollisions.length > 0 ? pointerCollisions : rectIntersection(args);
-        const overId = getFirstCollision(intersections, 'id');
-
-        if (overId != null) {
-            const overSection = activeWorkspace?.sections.find((s) => s.id === overId);
-            if (overSection && overSection.cards.length > 0) {
-                const cardContainers = args.droppableContainers.filter((container) =>
-                    overSection.cards.some((c) => c.id === container.id)
-                );
-                if (cardContainers.length > 0) {
-                    const lastCardId = overSection.cards[overSection.cards.length - 1].id;
-                    const lastCardRect = args.droppableRects.get(lastCardId);
-                    const pointerY = args.pointerCoordinates?.y;
-                    if (lastCardRect && pointerY != null && pointerY > lastCardRect.top + lastCardRect.height) {
-                        return [{ id: overId }];
-                    }
-                    const closestCard = closestCorners({
-                        ...args,
-                        droppableContainers: cardContainers,
-                    });
-                    if (closestCard.length > 0) {
-                        return [{ id: closestCard[0].id }];
-                    }
-                }
-            }
-            return [{ id: overId }];
-        }
-
-        return closestCorners(args);
-    }, [activeWorkspace]);
+    const {
+        sensors,
+        collisionDetection,
+        activeId,
+        activeCard,
+        activeSection,
+        onDragStart,
+        onDragOver,
+        onDragCancel,
+        onDragEnd,
+    } = useBoardDnd({
+        activeWorkspace,
+        reorderSections,
+        updateCardsWithinSection,
+        moveCardBetweenSections,
+    });
 
     if (!activeWorkspace) {
         return <div className="text-text-main p-8">Workspace not found</div>;
@@ -106,13 +60,8 @@ export const Board: React.FC = () => {
         addSectionWidthClass = 'w-[300px] flex-shrink-0';
     }
 
-    const trimmedSearch = searchQuery.trim().toLowerCase();
-    const hasSearchMatches = !trimmedSearch || activeWorkspace.sections.some(s =>
-        s.cards.some(c =>
-            c.title.toLowerCase().includes(trimmedSearch) ||
-            c.subtasks.some(st => st.title.toLowerCase().includes(trimmedSearch))
-        )
-    );
+    const trimmedSearch = searchQuery.trim();
+    const hasSearchMatches = workspaceHasSearchMatches(activeWorkspace.sections, searchQuery);
 
     const handleAddSection = (e: React.FormEvent) => {
         e.preventDefault();
@@ -133,155 +82,9 @@ export const Board: React.FC = () => {
         }
     };
 
-    const onDragStart = (event: DragStartEvent) => {
-        const { active } = event;
-        const { id, data } = active;
-        setActiveId(id as string);
-        dragStartSectionsRef.current = activeWorkspace.sections;
-
-        if (data.current?.type === 'Section') {
-            setActiveSection(data.current.section);
-            return;
-        }
-
-        if (data.current?.type === 'Card') {
-            setActiveCard(data.current.card);
-            return;
-        }
-    };
-
-    const onDragOver = (event: DragOverEvent) => {
-        const { active, over } = event;
-        if (!over) return;
-        const activeIdStr = String(active.id);
-        const overIdStr = String(over.id);
-        if (activeIdStr === overIdStr) return;
-
-        const isActiveCard = active.data.current?.type === 'Card';
-        const isOverCard = over.data.current?.type === 'Card';
-        const isOverSection = over.data.current?.type === 'Section';
-
-        if (!isActiveCard) return;
-
-        if (isOverCard) {
-            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeIdStr))?.id;
-            const overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overIdStr))?.id;
-
-            if (!activeSectionId || !overSectionId) return;
-
-            if (activeSectionId === overSectionId) {
-                const section = activeWorkspace.sections.find(s => s.id === activeSectionId);
-                if (section) {
-                    const nextCards = reorderSameSectionCards(section.cards, activeIdStr, overIdStr);
-                    if (nextCards !== section.cards) {
-                        updateCardsWithinSection(activeWorkspace.id, section.id, nextCards);
-                    }
-                }
-            } else {
-                const aSection = activeWorkspace.sections.find(s => s.id === activeSectionId);
-                const oSection = activeWorkspace.sections.find(s => s.id === overSectionId);
-
-                if (aSection && oSection) {
-                    const overIndex = oSection.cards.findIndex(c => c.id === overIdStr);
-                    if (overIndex === -1) return;
-
-                    const insertIndex = getCrossSectionInsertIndex(
-                        overIndex,
-                        over.rect,
-                        active.rect.current.translated,
-                        oSection.cards.length
-                    );
-                    const { sourceCards, targetCards } = moveCardAcrossSections(
-                        aSection.cards,
-                        oSection.cards,
-                        activeIdStr,
-                        insertIndex
-                    );
-                    if (sourceCards !== aSection.cards || targetCards !== oSection.cards) {
-                        moveCardBetweenSections(activeWorkspace.id, activeSectionId, overSectionId, sourceCards, targetCards);
-                    }
-                }
-            }
-        } else if (isOverSection) {
-            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeIdStr))?.id;
-            const overSectionId = overIdStr;
-
-            if (activeSectionId && activeSectionId !== overSectionId) {
-                const aSection = activeWorkspace.sections.find(s => s.id === activeSectionId);
-                const oSection = activeWorkspace.sections.find(s => s.id === overSectionId);
-                if (aSection && oSection) {
-                    const { sourceCards, targetCards } = moveCardAcrossSections(
-                        aSection.cards,
-                        oSection.cards,
-                        activeIdStr,
-                        oSection.cards.length
-                    );
-                    if (sourceCards !== aSection.cards || targetCards !== oSection.cards) {
-                        moveCardBetweenSections(activeWorkspace.id, activeSectionId, overSectionId, sourceCards, targetCards);
-                    }
-                }
-            }
-        }
-    };
-
-    const onDragCancel = () => {
-        if (dragStartSectionsRef.current) {
-            reorderSections(activeWorkspace.id, dragStartSectionsRef.current);
-        }
-        dragStartSectionsRef.current = null;
-        setActiveId(null);
-        setActiveCard(null);
-        setActiveSection(null);
-    };
-
-    const onDragEnd = (event: DragEndEvent) => {
-        dragStartSectionsRef.current = null;
-        setActiveId(null);
-        setActiveCard(null);
-        setActiveSection(null);
-
-        const { active, over } = event;
-        if (!over) return;
-
-        const activeIdStr = String(active.id);
-        const overIdStr = String(over.id);
-
-        if (activeIdStr === overIdStr) return;
-
-        const isActiveSection = active.data.current?.type === 'Section';
-        const isActiveCard = active.data.current?.type === 'Card';
-
-        if (isActiveSection) {
-            let overSectionId: string | undefined;
-            if (over.data.current?.type === 'Section') {
-                overSectionId = overIdStr;
-            } else if (over.data.current?.type === 'Card') {
-                overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overIdStr))?.id;
-            }
-            if (!overSectionId || overSectionId === activeIdStr) return;
-
-            const nextSections = reorderSectionsById(activeWorkspace.sections, activeIdStr, overSectionId);
-            if (nextSections !== activeWorkspace.sections) {
-                reorderSections(activeWorkspace.id, nextSections);
-            }
-        } else if (isActiveCard && over.data.current?.type === 'Card') {
-            const activeSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeIdStr))?.id;
-            const overSectionId = activeWorkspace.sections.find(s => s.cards.some(c => c.id === overIdStr))?.id;
-            if (activeSectionId && activeSectionId === overSectionId) {
-                const section = activeWorkspace.sections.find(s => s.id === activeSectionId);
-                if (section) {
-                    const nextCards = reorderSameSectionCards(section.cards, activeIdStr, overIdStr);
-                    if (nextCards !== section.cards) {
-                        updateCardsWithinSection(activeWorkspace.id, section.id, nextCards);
-                    }
-                }
-            }
-        }
-    };
-
     return (
         <div className="h-full min-w-0 bg-base flex flex-col text-text-main">
-            {/* Top Navigation Bar Component (Mocked for Board layout) */}
+            {/* Top Navigation Bar */}
             <header className="px-8 h-20 flex items-center justify-between border-b border-border-main shrink-0">
                 <div className="flex items-center gap-6">
                     <button
@@ -303,26 +106,12 @@ export const Board: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-                        <input
-                            type="text"
-                            placeholder="Search tasks..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-surface-hover border border-border-main rounded-lg pl-9 pr-8 py-2 text-sm focus:outline-none focus:border-primary text-text-main placeholder-text-muted w-64 transition-all"
-                        />
-                        {searchQuery && (
-                            <button
-                                type="button"
-                                onClick={() => setSearchQuery('')}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main p-0.5 rounded"
-                                title="Clear search"
-                            >
-                                <X className="w-4 h-4" />
-                            </button>
-                        )}
-                    </div>
+                    <SearchInput
+                        value={searchQuery}
+                        onChange={setSearchQuery}
+                        placeholder="Search tasks..."
+                        inputClassName="bg-surface-hover border border-border-main rounded-lg pl-9 pr-8 py-2 text-sm focus:outline-none focus:border-primary text-text-main placeholder-text-muted w-64 transition-all"
+                    />
                 </div>
             </header>
 
@@ -342,7 +131,7 @@ export const Board: React.FC = () => {
                             setIsAddingSection(true);
                         } else {
                             setQuickTaskSectionId(activeWorkspace.sections[0].id);
-                            setIsAddingQuickTask(prev => !prev);
+                            setIsAddingQuickTask((prev) => !prev);
                         }
                     }}
                     className="bg-primary hover:bg-primary-hover text-white px-5 py-2.5 rounded-lg font-semibold flex items-center gap-2 transition-colors"
@@ -404,7 +193,7 @@ export const Board: React.FC = () => {
                     <div className="mb-6 bg-surface border border-border-main rounded-2xl p-6 flex items-center justify-between">
                         <div>
                             <h3 className="text-base font-semibold text-text-main">No matching tasks found</h3>
-                            <p className="text-sm text-text-muted">No tasks or subtasks match "{searchQuery.trim()}" in this workspace.</p>
+                            <p className="text-sm text-text-muted">No tasks or subtasks match "{trimmedSearch}" in this workspace.</p>
                         </div>
                         <button
                             type="button"
@@ -417,7 +206,7 @@ export const Board: React.FC = () => {
                 )}
                 <DndContext
                     sensors={sensors}
-                    collisionDetection={kanbanCollisionDetection}
+                    collisionDetection={collisionDetection}
                     onDragStart={onDragStart}
                     onDragOver={onDragOver}
                     onDragEnd={onDragEnd}
@@ -425,14 +214,14 @@ export const Board: React.FC = () => {
                 >
                     <div className="flex gap-6 h-full items-start pb-4">
                         <SortableContext
-                            items={activeWorkspace.sections.map(s => s.id)}
+                            items={activeWorkspace.sections.map((s) => s.id)}
                             strategy={horizontalListSortingStrategy}
                         >
                             {activeWorkspace.sections.map((section) => (
-                                <SectionColumn 
-                                    key={section.id} 
-                                    section={section} 
-                                    workspaceId={activeWorkspace.id} 
+                                <SectionColumn
+                                    key={section.id}
+                                    section={section}
+                                    workspaceId={activeWorkspace.id}
                                     columnWidthClass={columnWidthClass}
                                     searchQuery={searchQuery}
                                 />
@@ -487,14 +276,14 @@ export const Board: React.FC = () => {
                         {activeCard ? (
                             <TaskCard
                                 card={activeCard}
-                                sectionId={activeWorkspace.sections.find(s => s.cards.some(c => c.id === activeId))?.id || ''}
+                                sectionId={activeWorkspace.sections.find((s) => s.cards.some((c) => c.id === activeId))?.id || ''}
                                 workspaceId={activeWorkspace.id}
                             />
                         ) : null}
                         {activeSection ? (
-                            <SectionColumn 
-                                section={activeSection} 
-                                workspaceId={activeWorkspace.id} 
+                            <SectionColumn
+                                section={activeSection}
+                                workspaceId={activeWorkspace.id}
                                 columnWidthClass={columnWidthClass}
                                 searchQuery={searchQuery}
                             />

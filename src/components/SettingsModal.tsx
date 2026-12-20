@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { X, Trash2, Palette, AlertTriangle } from 'lucide-react';
 import { useBoard } from '../context/BoardContext';
 import { clsx } from 'clsx';
+import { useModalKeyboard } from '../hooks/useModalKeyboard';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -20,35 +21,7 @@ const THEMES = [
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
     const { state, setTheme, clearAllData } = useBoard();
     const [isConfirmingClear, setIsConfirmingClear] = useState(false);
-    const modalRef = useRef<HTMLDivElement>(null);
-
-    const onCloseRef = useRef(onClose);
-    useEffect(() => {
-        onCloseRef.current = onClose;
-    });
-
-    useEffect(() => {
-        if (isOpen) {
-            modalRef.current?.focus();
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                onCloseRef.current();
-            }
-        };
-
-        document.addEventListener('keydown', handleKeyDown);
-        return () => {
-            document.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [isOpen]);
+    const modalRef = useModalKeyboard({ isOpen, onClose });
 
     if (!isOpen) return null;
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Card as CardType } from '../types';
@@ -6,6 +6,7 @@ import { useBoard } from '../context/BoardContext';
 import { Trash2, GripVertical, CheckSquare, Pencil } from 'lucide-react';
 import { clsx } from 'clsx';
 import { TaskModal } from './TaskModal';
+import { useInlineRename } from '../hooks/useInlineRename';
 
 interface TaskCardProps {
     card: CardType;
@@ -15,10 +16,20 @@ interface TaskCardProps {
 
 export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId }) => {
     const { deleteCard, renameCard } = useBoard();
-    const [isEditingTitle, setIsEditingTitle] = useState(false);
-    const [editedTitle, setEditedTitle] = useState(card.title);
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const skipBlurRef = useRef(false);
+
+    const {
+        isEditing: isEditingTitle,
+        draftTitle: editedTitle,
+        setDraftTitle: setEditedTitle,
+        startEditing,
+        commitRename: handleRenameSubmit,
+        cancelRename: handleCancelRename,
+        markSkipNextBlur,
+    } = useInlineRename({
+        currentTitle: card.title,
+        onRename: (nextTitle) => renameCard(workspaceId, sectionId, card.id, nextTitle),
+    });
 
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: card.id,
@@ -36,26 +47,6 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
     const completedSubtasks = card.subtasks.filter((st) => st.completed).length;
     const totalSubtasks = card.subtasks.length;
     const progressPercent = totalSubtasks > 0 ? (completedSubtasks / totalSubtasks) * 100 : 0;
-
-    const handleRenameSubmit = () => {
-        if (skipBlurRef.current) {
-            skipBlurRef.current = false;
-            return;
-        }
-        const trimmed = editedTitle.trim();
-        if (trimmed && trimmed !== card.title) {
-            renameCard(workspaceId, sectionId, card.id, trimmed);
-        } else {
-            setEditedTitle(card.title);
-        }
-        setIsEditingTitle(false);
-    };
-
-    const handleCancelRename = () => {
-        skipBlurRef.current = true;
-        setEditedTitle(card.title);
-        setIsEditingTitle(false);
-    };
 
     return (
         <>
@@ -88,13 +79,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
                                 value={editedTitle}
                                 onChange={(e) => setEditedTitle(e.target.value)}
                                 onPointerDown={(e) => e.stopPropagation()}
-                                onBlur={handleRenameSubmit}
+                                onBlur={() => handleRenameSubmit()}
                                 onKeyDown={(e) => {
                                     e.stopPropagation();
                                     if (e.key === 'Enter') {
                                         e.preventDefault();
                                         handleRenameSubmit();
-                                        skipBlurRef.current = true;
+                                        markSkipNextBlur();
                                     }
                                     if (e.key === 'Escape') {
                                         e.preventDefault();
@@ -113,11 +104,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
                 {!isEditingTitle && (
                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                         <button
-                            onClick={() => {
-                                skipBlurRef.current = false;
-                                setEditedTitle(card.title);
-                                setIsEditingTitle(true);
-                            }}
+                            onClick={() => startEditing(card.title)}
                             className="p-1 text-text-muted hover:text-text-main hover:bg-surface-hover rounded"
                         >
                             <Pencil className="w-4 h-4" />

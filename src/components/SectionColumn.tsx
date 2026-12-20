@@ -1,10 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useSortable, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Section as SectionType } from '../types';
 import { useBoard } from '../context/BoardContext';
 import { TaskCard } from './TaskCard';
 import { MoreHorizontal, Plus, Trash2, Pencil } from 'lucide-react';
+import { useInlineRename } from '../hooks/useInlineRename';
+import { cardMatchesQuery } from '../utils/search';
 
 interface SectionColumnProps {
     section: SectionType;
@@ -15,13 +17,24 @@ interface SectionColumnProps {
 
 export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspaceId, columnWidthClass = 'w-[320px]', searchQuery = '' }) => {
     const { createCard, deleteSection, renameSection } = useBoard();
-    const [isEditingTitle, setIsEditingTitle] = useState(false);
-    const [editedTitle, setEditedTitle] = useState(section.title);
     const [isAddingCard, setIsAddingCard] = useState(false);
     const [newCardTitle, setNewCardTitle] = useState('');
     const [menuOpen, setMenuOpen] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const skipBlurRef = useRef(false);
+
+    const {
+        isEditing: isEditingTitle,
+        draftTitle: editedTitle,
+        setDraftTitle: setEditedTitle,
+        startEditing,
+        commitRename: handleRenameSubmit,
+        cancelRename: handleCancelRename,
+        markSkipNextBlur,
+    } = useInlineRename({
+        currentTitle: section.title,
+        onRename: (nextTitle) => renameSection(workspaceId, section.id, nextTitle),
+        onExit: () => setMenuOpen(false),
+    });
 
     const {
         attributes,
@@ -43,27 +56,6 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
         transform: CSS.Transform.toString(transform),
     };
 
-    const handleRenameSubmit = () => {
-        if (skipBlurRef.current) {
-            skipBlurRef.current = false;
-            return;
-        }
-        const trimmed = editedTitle.trim();
-        if (trimmed && trimmed !== section.title) {
-            renameSection(workspaceId, section.id, trimmed);
-        } else {
-            setEditedTitle(section.title);
-        }
-        setIsEditingTitle(false);
-        setMenuOpen(false);
-    };
-
-    const handleCancelRename = () => {
-        skipBlurRef.current = true;
-        setEditedTitle(section.title);
-        setIsEditingTitle(false);
-    };
-
     const handleAddCard = (e: React.FormEvent) => {
         e.preventDefault();
         if (newCardTitle.trim()) {
@@ -73,13 +65,7 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
         }
     };
 
-    const filteredCards = section.cards.filter(c => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) return true;
-        if (c.title.toLowerCase().includes(query)) return true;
-        if (c.subtasks.some(st => st.title.toLowerCase().includes(query))) return true;
-        return false;
-    });
+    const filteredCards = section.cards.filter((c) => cardMatchesQuery(c, searchQuery));
 
     return (
         <div
@@ -104,13 +90,13 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
                             value={editedTitle}
                             onChange={(e) => setEditedTitle(e.target.value)}
                             onPointerDown={(e) => e.stopPropagation()}
-                            onBlur={handleRenameSubmit}
+                            onBlur={() => handleRenameSubmit()}
                             onKeyDown={(e) => {
                                 e.stopPropagation();
                                 if (e.key === 'Enter') {
                                     e.preventDefault();
                                     handleRenameSubmit();
-                                    skipBlurRef.current = true;
+                                    markSkipNextBlur();
                                 }
                                 if (e.key === 'Escape') {
                                     e.preventDefault();
@@ -144,9 +130,7 @@ export const SectionColumn: React.FC<SectionColumnProps> = ({ section, workspace
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    skipBlurRef.current = false;
-                                    setEditedTitle(section.title);
-                                    setIsEditingTitle(true);
+                                    startEditing(section.title);
                                     setMenuOpen(false);
                                 }}
                                 className="w-full text-left px-4 py-2 text-sm text-text-muted hover:bg-surface hover:text-text-main flex items-center gap-2"

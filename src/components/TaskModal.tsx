@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { X, Plus, Trash2, AlignLeft, ListTodo } from 'lucide-react';
 import type { Card } from '../types';
 import { useBoard } from '../context/BoardContext';
 import { clsx } from 'clsx';
 import { SubtaskModal } from './SubtaskModal';
+import { useModalKeyboard } from '../hooks/useModalKeyboard';
 
 interface TaskModalProps {
     isOpen: boolean;
@@ -19,7 +20,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
     const [description, setDescription] = useState(card.description || '');
     const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
     const [activeSubtaskId, setActiveSubtaskId] = useState<string | null>(null);
-    const modalRef = useRef<HTMLDivElement>(null);
 
     const activeSubtask = activeSubtaskId
         ? card.subtasks.find((st) => st.id === activeSubtaskId) || null
@@ -42,33 +42,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
         onClose();
     };
 
-    const handleCloseRef = useRef(handleClose);
-    useEffect(() => {
-        handleCloseRef.current = handleClose;
+    const modalRef = useModalKeyboard({
+        isOpen,
+        isTopmost: !activeSubtask,
+        onClose: handleClose,
     });
-
-    useEffect(() => {
-        if (isOpen && !activeSubtask) {
-            modalRef.current?.focus();
-        }
-    }, [isOpen, activeSubtask]);
-
-    useEffect(() => {
-        if (!isOpen || activeSubtask) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                handleCloseRef.current();
-            }
-        };
-
-        document.addEventListener('keydown', handleKeyDown);
-        return () => {
-            document.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [isOpen, activeSubtask]);
 
     if (!isOpen) return null;
 
