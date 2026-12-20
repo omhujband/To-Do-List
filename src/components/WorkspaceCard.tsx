@@ -55,11 +55,14 @@ export const WorkspaceCard: React.FC<WorkspaceCardProps> = ({
 
                 <div className="absolute top-2 right-2">
                     <button
+                        type="button"
+                        aria-label={`Workspace options for ${workspace.title}`}
+                        aria-expanded={isMenuOpen}
                         onClick={(e) => {
                             e.stopPropagation();
                             onToggleMenu(workspace.id);
                         }}
-                        className="w-8 h-8 rounded-lg bg-black/20 hover:bg-black/40 backdrop-blur-sm flex items-center justify-center transition-colors text-white"
+                        className="w-8 h-8 rounded-lg bg-black/25 hover:bg-black/45 backdrop-blur-sm flex items-center justify-center transition-colors text-white"
                     >
                         <MoreVertical className="w-4 h-4" />
                     </button>
@@ -144,14 +147,14 @@ export const WorkspaceCard: React.FC<WorkspaceCardProps> = ({
                         />
                     </form>
                 ) : (
-                    <h3 className="text-lg font-bold mb-1 group-hover:text-primary transition-colors">
+                    <h3 className="text-lg font-bold mb-1 group-hover:text-primary transition-colors truncate">
                         {workspace.title}
                     </h3>
                 )}
-                <div className="flex items-center gap-2 mb-4">
-                    <span className={clsx('w-2 h-2 rounded-full', itemsCount > 0 ? 'bg-emerald-500' : 'bg-neutral-500')}></span>
-                    <p className="text-sm text-text-muted">
-                        {itemsCount} {itemsCount === 1 ? 'task' : 'tasks'} in progress
+                <div className="flex items-center gap-2 mb-2">
+                    <span className={clsx('w-2 h-2 rounded-full shrink-0', itemsCount > 0 ? 'bg-emerald-500' : 'bg-neutral-500')}></span>
+                    <p className="text-sm text-text-muted truncate">
+                        {workspace.sections.length} {workspace.sections.length === 1 ? 'section' : 'sections'} · {itemsCount} {itemsCount === 1 ? 'task' : 'tasks'}
                     </p>
                 </div>
             </div>

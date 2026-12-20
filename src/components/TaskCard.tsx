@@ -3,7 +3,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Card as CardType } from '../types';
 import { useBoard } from '../context/BoardContext';
-import { Trash2, GripVertical, CheckSquare, Pencil } from 'lucide-react';
+import { Trash2, GripVertical, CheckSquare, Pencil, AlignLeft } from 'lucide-react';
 import { clsx } from 'clsx';
 import { TaskModal } from './TaskModal';
 import { useInlineRename } from '../hooks/useInlineRename';
@@ -65,11 +65,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
                     <div
                         {...attributes}
                         {...listeners}
+                        aria-label={`Drag ${card.title}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="mt-1 cursor-grab text-text-muted hover:text-text-main transition-colors"
+                        className="mt-0.5 cursor-grab text-text-muted hover:text-text-main transition-colors shrink-0"
                     >
-                    <GripVertical className="w-5 h-5" />
-                </div>
+                        <GripVertical className="w-5 h-5" />
+                    </div>
                 <div className="flex-1 min-w-0">
                     {isEditingTitle ? (
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
@@ -102,14 +103,18 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
                     )}
                 </div>
                 {!isEditingTitle && (
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity shrink-0" onClick={(e) => e.stopPropagation()}>
                         <button
+                            type="button"
+                            aria-label={`Edit ${card.title}`}
                             onClick={() => startEditing(card.title)}
                             className="p-1 text-text-muted hover:text-text-main hover:bg-surface-hover rounded"
                         >
                             <Pencil className="w-4 h-4" />
                         </button>
                         <button
+                            type="button"
+                            aria-label={`Delete ${card.title}`}
                             onClick={() => deleteCard(workspaceId, sectionId, card.id)}
                             className="p-1 text-text-muted hover:text-red-500 hover:bg-surface-hover rounded"
                         >
@@ -119,18 +124,27 @@ export const TaskCard: React.FC<TaskCardProps> = ({ card, workspaceId, sectionId
                 )}
             </div>
 
-            {totalSubtasks > 0 && (
+            {(Boolean(card.description?.trim()) || totalSubtasks > 0) && (
                 <div className="flex items-center gap-2 text-xs font-medium mt-1">
-                    <CheckSquare className="w-4 h-4 text-text-muted" />
-                    <span className={clsx(completedSubtasks === totalSubtasks ? 'text-emerald-500' : 'text-text-muted')}>
-                        {completedSubtasks}/{totalSubtasks}
-                    </span>
-                    <div className="flex-1 h-1.5 bg-surface-hover rounded-full overflow-hidden border border-border-main">
-                        <div
-                            className={clsx('h-full transition-all', completedSubtasks === totalSubtasks ? 'bg-emerald-500' : 'bg-primary')}
-                            style={{ width: `${progressPercent}%` }}
-                        />
-                    </div>
+                    {card.description?.trim() && (
+                        <span className="text-text-muted shrink-0" title="Has description">
+                            <AlignLeft className="w-3.5 h-3.5" />
+                        </span>
+                    )}
+                    {totalSubtasks > 0 && (
+                        <>
+                            <CheckSquare className="w-4 h-4 text-text-muted shrink-0" />
+                            <span className={clsx(completedSubtasks === totalSubtasks ? 'text-emerald-500' : 'text-text-muted')}>
+                                {completedSubtasks}/{totalSubtasks}
+                            </span>
+                            <div className="flex-1 h-1.5 bg-surface-hover rounded-full overflow-hidden border border-border-main">
+                                <div
+                                    className={clsx('h-full transition-all', completedSubtasks === totalSubtasks ? 'bg-emerald-500' : 'bg-primary')}
+                                    style={{ width: `${progressPercent}%` }}
+                                />
+                            </div>
+                        </>
+                    )}
                 </div>
             )}
             </div>

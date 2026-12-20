@@ -37,25 +37,25 @@ export const MyTasks: React.FC = () => {
 
     return (
         <div className="min-h-full bg-base flex flex-col text-text-main">
-            <header className="px-8 py-8 shrink-0 border-b border-border-main bg-surface/50">
-                <div className="flex items-center gap-4 mb-6">
-                    <div className="w-12 h-12 bg-primary-light rounded-xl flex items-center justify-center">
-                        <CheckCircle2 className="w-6 h-6 text-primary" />
+            <header className="px-4 sm:px-8 py-5 sm:py-8 shrink-0 border-b border-border-main bg-surface/50">
+                <div className="flex items-center gap-3 sm:gap-4 mb-5 sm:mb-6">
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary-light rounded-xl flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
                     </div>
-                    <div>
-                        <h1 className="text-3xl font-bold tracking-tight text-text-main mb-1">
+                    <div className="min-w-0">
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-main mb-1">
                             My Tasks
                         </h1>
-                        <p className="text-text-muted text-sm flex items-center gap-2">
-                            <Calendar className="w-4 h-4" />
-                            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-                            <span className="text-text-muted px-2">•</span>
+                        <p className="text-text-muted text-xs sm:text-sm flex flex-wrap items-center gap-2">
+                            <Calendar className="w-4 h-4 shrink-0" />
+                            <span>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+                            <span className="text-text-muted hidden sm:inline">•</span>
                             <span className="text-emerald-500 font-medium">{completedTasksCount} completed from workspaces</span>
                         </p>
                     </div>
                 </div>
 
-                <form onSubmit={handleAddTask} className="flex gap-3 max-w-2xl">
+                <form onSubmit={handleAddTask} className="flex flex-col sm:flex-row gap-3 max-w-2xl">
                     <div className="flex-1 relative">
                         <Plus className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                         <input
@@ -76,7 +76,7 @@ export const MyTasks: React.FC = () => {
                 </form>
             </header>
 
-            <main className="flex-1 overflow-y-auto px-8 py-8 custom-scrollbar">
+            <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8 custom-scrollbar">
                 {(state.globalTasks || []).length === 0 && allTasks.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-64 text-text-muted">
                         <CheckCircle2 className="w-16 h-16 mb-4 opacity-50" />

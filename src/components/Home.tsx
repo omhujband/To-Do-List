@@ -41,34 +41,35 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
     return (
         <div className="min-h-full flex flex-col bg-base text-text-main">
             {/* Top Navigation Bar */}
-            <header className="px-8 h-20 flex items-center justify-between border-b border-border-main shrink-0">
+            <header className="px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between gap-3 border-b border-border-main shrink-0">
                 <SearchInput
                     value={searchQuery}
                     onChange={setSearchQuery}
                     placeholder="Search workspaces..."
-                    className="flex-1 max-w-xl relative"
-                    iconClassName="w-5 h-5"
+                    className="flex-1 max-w-xl relative min-w-0"
+                    iconClassName="w-4 h-4 sm:w-5 sm:h-5"
                 />
-                <div className="flex items-center gap-6">
+                <div className="flex items-center gap-3 shrink-0">
                     <button
+                        type="button"
                         onClick={() => setActiveTab('my-tasks')}
-                        className="bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors"
+                        className="bg-primary hover:bg-primary-hover text-white px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap"
                     >
                         <Plus className="w-4 h-4" />
-                        New Task
+                        <span>New Task</span>
                     </button>
                 </div>
             </header>
 
-            <main className="flex-1 overflow-y-auto p-8 max-w-7xl mx-auto w-full custom-scrollbar">
+            <main className="flex-1 overflow-y-auto p-4 sm:p-8 max-w-7xl mx-auto w-full custom-scrollbar">
                 {/* Greeting Area */}
-                <div className="flex justify-between items-end mb-10">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight mb-2">Welcome back 👋</h1>
-                        <p className="text-text-muted">Here's what's happening in your workspaces today.</p>
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-1.5">Welcome back 👋</h1>
+                        <p className="text-sm sm:text-base text-text-muted">Here's what's happening in your workspaces today.</p>
                     </div>
                     {isCreating ? (
-                        <form onSubmit={handleCreate} className="flex gap-2 items-center">
+                        <form onSubmit={handleCreate} className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
                             <input
                                 autoFocus
                                 type="text"
@@ -81,7 +82,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                                         setNewTitle('');
                                     }
                                 }}
-                                className="bg-surface border border-primary text-text-main rounded-lg px-4 py-2 focus:outline-none"
+                                className="flex-1 sm:w-56 bg-surface border border-primary text-text-main rounded-lg px-3.5 py-2 text-sm focus:outline-none"
                             />
                             <button type="submit" disabled={!newTitle.trim()} className="bg-primary hover:bg-primary-hover text-white disabled:opacity-50 px-4 py-2 rounded-lg text-sm font-semibold">
                                 Create
@@ -92,8 +93,9 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                         </form>
                     ) : (
                         <button
+                            type="button"
                             onClick={() => setIsCreating(true)}
-                            className="flex items-center gap-2 border border-primary/50 text-primary hover:bg-primary-light px-5 py-2.5 rounded-xl text-sm font-semibold transition-all"
+                            className="flex items-center justify-center gap-2 border border-primary/50 text-primary hover:bg-primary-light px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap self-start sm:self-auto"
                         >
                             <Plus className="w-4 h-4" />
                             Create New Workspace
@@ -148,7 +150,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                 </div>
 
                 {/* Banner block */}
-                <div className="bg-surface border border-border-main border-dashed rounded-3xl p-10 flex flex-col items-center text-center mb-12 relative overflow-hidden">
+                <div className="bg-surface border border-border-main border-dashed rounded-3xl p-6 sm:p-10 flex flex-col items-center text-center mb-12 relative overflow-hidden">
                     <div className="w-16 h-16 bg-surface-hover rounded-2xl flex items-center justify-center mb-6 border border-border-main">
                         <Rocket className="w-8 h-8 text-primary" />
                     </div>

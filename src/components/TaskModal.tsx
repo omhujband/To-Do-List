@@ -63,28 +63,37 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
     const progressPercent = totalSubtasks > 0 ? (completedSubtasks / totalSubtasks) * 100 : 0;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
             <div
                 ref={modalRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Edit task: ${card.title}`}
                 tabIndex={-1}
-                className="relative w-full max-w-2xl max-h-[90vh] bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none"
+                className="relative w-full max-w-2xl max-h-[90vh] bg-surface border border-border-main rounded-2xl shadow-2xl flex flex-col text-text-main animate-in fade-in zoom-in-95 duration-200 focus:outline-none overflow-hidden"
             >
-                <div className="px-6 py-4 border-b border-border-main flex items-center justify-between shrink-0 bg-surface-hover/50">
+                <div className="px-4 sm:px-6 py-4 border-b border-border-main flex items-center justify-between gap-2 shrink-0 bg-surface-hover/50">
                     <input
                         type="text"
+                        aria-label="Task title"
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         onBlur={handleSave}
-                        className="text-xl font-bold bg-transparent border-none focus:outline-none focus:ring-2 focus:ring-primary rounded px-2 py-1 -ml-2 w-full max-w-[80%]"
+                        className="text-lg sm:text-xl font-bold bg-transparent border-none focus:outline-none focus:ring-2 focus:ring-primary rounded px-2 py-1 -ml-2 flex-1 min-w-0"
                         placeholder="Task Title"
                     />
-                    <button onClick={handleClose} className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-hover rounded-lg transition-colors">
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        aria-label="Close task modal"
+                        className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-hover rounded-lg transition-colors shrink-0"
+                    >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                <div className="p-6 overflow-y-auto custom-scrollbar flex flex-col gap-8">
+                <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar flex flex-col gap-6 sm:gap-8">
                     {/* Description Section */}
                     <section>
                         <div className="flex items-center gap-2 mb-3 text-text-main font-semibold">
@@ -144,8 +153,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, card, wor
                                         )}
                                     </div>
                                     <button
+                                        type="button"
+                                        aria-label={`Delete subtask ${st.title}`}
                                         onClick={() => deleteSubtask(workspaceId, sectionId, card.id, st.id)}
-                                        className="p-1.5 text-text-muted hover:text-red-500 hover:bg-surface rounded opacity-0 group-hover:opacity-100 transition-all focus:opacity-100"
+                                        className="p-1.5 text-text-muted hover:text-red-500 hover:bg-surface rounded opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all focus:opacity-100 shrink-0"
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </button>

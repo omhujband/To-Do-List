@@ -50,14 +50,14 @@ export const Board: React.FC = () => {
     }
 
     const sectionCount = activeWorkspace.sections.length;
-    let columnWidthClass = 'w-[340px] flex-shrink-0';
-    let addSectionWidthClass = 'w-[320px] flex-shrink-0';
+    let columnWidthClass = 'w-[280px] sm:w-[340px] flex-shrink-0';
+    let addSectionWidthClass = 'w-[260px] sm:w-[320px] flex-shrink-0';
     if (sectionCount >= 3 && sectionCount <= 4) {
-        columnWidthClass = 'flex-1 min-w-[150px]';
-        addSectionWidthClass = 'w-[180px] flex-shrink-0';
+        columnWidthClass = 'w-[280px] flex-shrink-0 md:w-auto md:flex-1 md:min-w-[150px]';
+        addSectionWidthClass = 'w-[260px] flex-shrink-0 md:w-[180px]';
     } else if (sectionCount > 4) {
-        columnWidthClass = 'w-[300px] flex-shrink-0';
-        addSectionWidthClass = 'w-[300px] flex-shrink-0';
+        columnWidthClass = 'w-[280px] sm:w-[300px] flex-shrink-0';
+        addSectionWidthClass = 'w-[280px] sm:w-[300px] flex-shrink-0';
     }
 
     const trimmedSearch = searchQuery.trim();
@@ -85,47 +85,50 @@ export const Board: React.FC = () => {
     return (
         <div className="h-full min-w-0 bg-base flex flex-col text-text-main">
             {/* Top Navigation Bar */}
-            <header className="px-8 h-20 flex items-center justify-between border-b border-border-main shrink-0">
-                <div className="flex items-center gap-6">
+            <header className="px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between gap-3 border-b border-border-main shrink-0">
+                <div className="flex items-center gap-3 sm:gap-6 min-w-0">
                     <button
+                        type="button"
                         onClick={() => openWorkspace(null)}
-                        className="flex items-center gap-2 text-text-muted hover:text-text-main transition-colors"
+                        className="flex items-center gap-2 text-text-muted hover:text-text-main transition-colors p-1.5 -ml-1.5 rounded-lg hover:bg-surface-hover"
                         title="Back to Workspaces"
+                        aria-label="Back to Workspaces"
                     >
                         <ArrowLeft className="w-4 h-4" />
                     </button>
-                    <div className="flex items-center gap-2 font-bold text-lg">
-                        <div className="w-6 h-6 bg-primary rounded flex items-center justify-center">
+                    <div className="flex items-center gap-2 font-bold text-base sm:text-lg truncate">
+                        <div className="w-6 h-6 bg-primary rounded flex items-center justify-center shrink-0">
                             <LayoutGrid className="w-4 h-4 text-white" />
                         </div>
-                        Workspace
+                        <span className="hidden sm:inline">Workspace</span>
                     </div>
-                    <nav className="flex items-center gap-6 ml-6 text-sm font-medium text-text-muted">
-                        <button className="text-text-main border-b-2 border-primary py-7">Board</button>
+                    <nav className="hidden sm:flex items-center gap-6 ml-4 text-sm font-medium text-text-muted">
+                        <span className="text-text-main border-b-2 border-primary py-7">Board</span>
                     </nav>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 shrink-0">
                     <SearchInput
                         value={searchQuery}
                         onChange={setSearchQuery}
                         placeholder="Search tasks..."
-                        inputClassName="bg-surface-hover border border-border-main rounded-lg pl-9 pr-8 py-2 text-sm focus:outline-none focus:border-primary text-text-main placeholder-text-muted w-64 transition-all"
+                        inputClassName="bg-surface-hover border border-border-main rounded-lg pl-9 pr-8 py-2 text-sm focus:outline-none focus:border-primary text-text-main placeholder-text-muted w-40 sm:w-56 md:w-64 transition-all"
                     />
                 </div>
             </header>
 
             {/* Board Header Title Area */}
-            <div className="px-8 py-8 shrink-0 flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight mb-2 text-text-main">
+            <div className="px-4 sm:px-8 py-5 sm:py-8 shrink-0 flex flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0">
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-1 text-text-main truncate">
                         {activeWorkspace.title}
                     </h1>
-                    <p className="text-text-muted text-sm">
+                    <p className="text-text-muted text-xs sm:text-sm">
                         Manage project stages and upcoming milestones
                     </p>
                 </div>
                 <button
+                    type="button"
                     onClick={() => {
                         if (activeWorkspace.sections.length === 0) {
                             setIsAddingSection(true);
@@ -134,15 +137,15 @@ export const Board: React.FC = () => {
                             setIsAddingQuickTask((prev) => !prev);
                         }
                     }}
-                    className="bg-primary hover:bg-primary-hover text-white px-5 py-2.5 rounded-lg font-semibold flex items-center gap-2 transition-colors"
+                    className="bg-primary hover:bg-primary-hover text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                 >
-                    <Plus className="w-5 h-5" />
+                    <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
                     New Task
                 </button>
             </div>
 
             {isAddingQuickTask && activeWorkspace.sections.length > 0 && (
-                <form onSubmit={handleQuickTaskSubmit} className="px-8 pb-6 flex flex-wrap items-center gap-3">
+                <form onSubmit={handleQuickTaskSubmit} className="px-4 sm:px-8 pb-6 flex flex-wrap items-center gap-3">
                     <input
                         autoFocus
                         type="text"
@@ -188,7 +191,7 @@ export const Board: React.FC = () => {
                 </form>
             )}
 
-            <main className="flex-1 overflow-x-auto overflow-y-hidden px-8 pb-4 custom-scrollbar">
+            <main className="flex-1 overflow-x-auto overflow-y-hidden px-4 sm:px-8 pb-4 custom-scrollbar">
                 {trimmedSearch && !hasSearchMatches && (
                     <div className="mb-6 bg-surface border border-border-main rounded-2xl p-6 flex items-center justify-between">
                         <div>
