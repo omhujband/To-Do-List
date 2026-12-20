@@ -5,6 +5,7 @@ import { Home } from './components/Home';
 import { Board } from './components/Board';
 import { Sidebar } from './components/Sidebar';
 import { MyTasks } from './components/MyTasks';
+import { NotesPage } from './components/Notes/NotesPage';
 import { SettingsModal } from './components/SettingsModal';
 
 const AppContent: React.FC = () => {
@@ -25,6 +26,8 @@ const AppContent: React.FC = () => {
     content = <Home setActiveTab={setActiveTab} />;
   } else if (activeTab === 'my-tasks') {
     content = <MyTasks />;
+  } else if (activeTab === 'notes') {
+    content = <NotesPage />;
   } else {
     content = (
       <div className="p-8 text-center text-text-muted pt-24">
