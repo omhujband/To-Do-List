@@ -76,6 +76,13 @@ export interface LoadResult {
     corrupted: boolean;
 }
 
+/**
+ * Applies any future schema migrations without altering the current v1 structure.
+ */
+function migrateRawBoardState(parsed: Record<string, unknown>): Record<string, unknown> {
+    return parsed;
+}
+
 export function parseSavedBoardState(raw: string | null): LoadResult {
     if (!raw) {
         return { state: defaultState, corrupted: false };
@@ -86,15 +93,16 @@ export function parseSavedBoardState(raw: string | null): LoadResult {
             return { state: defaultState, corrupted: true };
         }
 
-        const workspaces = Array.isArray(parsed.workspaces)
-            ? parsed.workspaces.map(normalizeWorkspace).filter((w): w is Workspace => w !== null)
+        const migrated = migrateRawBoardState(parsed);
+        const workspaces = Array.isArray(migrated.workspaces)
+            ? migrated.workspaces.map(normalizeWorkspace).filter((w): w is Workspace => w !== null)
             : [];
-        const globalTasks = Array.isArray(parsed.globalTasks)
-            ? parsed.globalTasks.map(normalizeCard).filter((c): c is Card => c !== null)
+        const globalTasks = Array.isArray(migrated.globalTasks)
+            ? migrated.globalTasks.map(normalizeCard).filter((c): c is Card => c !== null)
             : [];
         const theme =
-            typeof parsed.theme === 'string' && parsed.theme && !LEGACY_THEMES.has(parsed.theme)
-                ? parsed.theme
+            typeof migrated.theme === 'string' && migrated.theme && !LEGACY_THEMES.has(migrated.theme)
+                ? migrated.theme
                 : 'ash';
 
         return {
@@ -109,5 +117,32 @@ export function parseSavedBoardState(raw: string | null): LoadResult {
         };
     } catch {
         return { state: defaultState, corrupted: true };
+    }
+}
+
+export function loadBoardStateFromStorage(): LoadResult {
+    try {
+        const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+        const result = parseSavedBoardState(saved);
+        if (result.corrupted && saved) {
+            console.error('Failed to parse local storage data; preserving backup.');
+            try {
+                localStorage.setItem(CORRUPTED_BACKUP_KEY, saved);
+            } catch {
+                // Ignore backup write errors
+            }
+        }
+        return result;
+    } catch (err) {
+        console.error('Failed to read local storage data', err);
+        return { state: defaultState, corrupted: false };
+    }
+}
+
+export function saveBoardStateToStorage(state: BoardState): void {
+    try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+        console.error('Failed to save local storage data', err);
     }
 }
