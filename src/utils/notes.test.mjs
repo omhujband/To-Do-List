@@ -21,6 +21,7 @@ import {
     saveNotesToStorage,
 } from './notesStorage.ts';
 import { LOCAL_STORAGE_KEY, parseSavedBoardState } from './storage.ts';
+import { parseMarkdownBlocks, tokenizeInlineMarkdown } from './markdown.ts';
 
 function createMockLocalStorage(initial = {}) {
     const store = new Map(Object.entries(initial));
@@ -198,5 +199,59 @@ describe('Notes persistence, recovery, and workspace isolation', () => {
         assert.equal(mockStorage.getItem(LOCAL_STORAGE_KEY), existingBoardRaw);
         const boardResult = parseSavedBoardState(mockStorage.getItem(LOCAL_STORAGE_KEY));
         assert.equal(boardResult.state.workspaces[0].title, 'Main');
+    });
+});
+
+describe('Shared Markdown preview parser & raw source preservation', () => {
+    it('parses headings, bold, italic, bullet/numbered lists, checklists, and safe links', () => {
+        const md = [
+            '# Heading 1',
+            '## Heading 2',
+            'Text with **bold** and *italic* and [Docs](https://example.com)',
+            '- Bullet item',
+            '1. First item',
+            '- [ ] Todo item',
+            '- [x] Done item',
+        ].join('\n');
+
+        const blocks = parseMarkdownBlocks(md);
+        assert.equal(blocks[0].type, 'heading');
+        assert.equal(blocks[1].type, 'heading');
+        assert.equal(blocks[2].type, 'paragraph');
+        assert.deepEqual(blocks[2].tokens, [
+            { type: 'text', value: 'Text with ' },
+            { type: 'bold', value: 'bold' },
+            { type: 'text', value: ' and ' },
+            { type: 'italic', value: 'italic' },
+            { type: 'text', value: ' and ' },
+            { type: 'link', label: 'Docs', url: 'https://example.com' },
+        ]);
+        assert.equal(blocks[3].type, 'bullet');
+        assert.equal(blocks[4].type, 'numbered');
+        assert.equal(blocks[5].type, 'checklist');
+        assert.equal(blocks[5].checked, false);
+        assert.equal(blocks[6].type, 'checklist');
+        assert.equal(blocks[6].checked, true);
+    });
+
+    it('rejects unsafe link protocols and renders them as plain text', () => {
+        const tokens = tokenizeInlineMarkdown('[Click](javascript:alert(1)) and [Safe](mailto:a@b.com)');
+        assert.deepEqual(tokens, [
+            { type: 'text', value: 'Click' },
+            { type: 'text', value: ' and ' },
+            { type: 'link', label: 'Safe', url: 'mailto:a@b.com' },
+        ]);
+    });
+
+    it('preserves raw Markdown source unchanged in storage', () => {
+        const mockStorage = createMockLocalStorage();
+        globalThis.localStorage = mockStorage;
+
+        const rawMarkdown = '# Title\n- [ ] **Important** task';
+        const note = createNoteRecord({ title: 'MD Note', content: rawMarkdown });
+        saveNotesToStorage([note]);
+
+        const loaded = loadNotesFromStorage();
+        assert.equal(loaded.notes[0].content, rawMarkdown);
     });
 });

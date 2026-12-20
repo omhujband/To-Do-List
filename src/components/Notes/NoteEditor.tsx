@@ -20,8 +20,9 @@ import {
 import { clsx } from 'clsx';
 import type { Note, NoteColor } from '../../types/notes';
 import type { SaveStatus } from '../../hooks/useNotes';
-import { NOTE_COLORS, formatNoteDate, sanitizeLinkUrl } from '../../utils/notes';
+import { NOTE_COLORS, formatNoteDate } from '../../utils/notes';
 import { useModalKeyboard } from '../../hooks/useModalKeyboard';
+import { NoteMarkdownPreview } from './NoteMarkdownPreview';
 
 interface NoteEditorProps {
     note: Note;
@@ -32,60 +33,6 @@ interface NoteEditorProps {
     onDelete: (id: string) => void;
     onFlushSave: () => void;
     onClose: () => void;
-}
-
-function renderInlineMarkdown(text: string): React.ReactNode[] {
-    const tokens: React.ReactNode[] = [];
-    const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    let keyIdx = 0;
-
-    while ((match = pattern.exec(text)) !== null) {
-        if (match.index > lastIndex) {
-            tokens.push(text.slice(lastIndex, match.index));
-        }
-        const token = match[0];
-        if (token.startsWith('**') && token.endsWith('**')) {
-            tokens.push(
-                <strong key={keyIdx++} className="font-semibold text-text-main">
-                    {token.slice(2, -2)}
-                </strong>
-            );
-        } else if (token.startsWith('*') && token.endsWith('*')) {
-            tokens.push(
-                <em key={keyIdx++} className="italic">
-                    {token.slice(1, -1)}
-                </em>
-            );
-        } else if (token.startsWith('[')) {
-            const closeBracket = token.indexOf(']');
-            const label = token.slice(1, closeBracket);
-            const rawUrl = token.slice(closeBracket + 2, -1);
-            const safeUrl = sanitizeLinkUrl(rawUrl);
-            if (safeUrl) {
-                tokens.push(
-                    <a
-                        key={keyIdx++}
-                        href={safeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary underline hover:text-primary-hover"
-                    >
-                        {label}
-                    </a>
-                );
-            } else {
-                tokens.push(label);
-            }
-        }
-        lastIndex = pattern.lastIndex;
-    }
-
-    if (lastIndex < text.length) {
-        tokens.push(text.slice(lastIndex));
-    }
-    return tokens;
 }
 
 export const NoteEditor: React.FC<NoteEditorProps> = ({
@@ -367,74 +314,12 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                 {/* Body */}
                 <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar flex-1 flex flex-col gap-5 bg-surface/60">
                     {isPreview ? (
-                        <div className="min-h-[220px] text-sm text-text-main space-y-2 leading-relaxed">
-                            {note.content.trim() ? (
-                                note.content.split('\n').map((line, idx) => {
-                                    if (/^### /.test(line)) {
-                                        return (
-                                            <h4 key={idx} className="text-base font-bold pt-1">
-                                                {renderInlineMarkdown(line.slice(4))}
-                                            </h4>
-                                        );
-                                    }
-                                    if (/^## /.test(line)) {
-                                        return (
-                                            <h3 key={idx} className="text-lg font-bold pt-1">
-                                                {renderInlineMarkdown(line.slice(3))}
-                                            </h3>
-                                        );
-                                    }
-                                    if (/^# /.test(line)) {
-                                        return (
-                                            <h2 key={idx} className="text-xl font-bold pt-1">
-                                                {renderInlineMarkdown(line.slice(2))}
-                                            </h2>
-                                        );
-                                    }
-                                    if (/^- \[[ xX]\] /.test(line)) {
-                                        const checked = /^- \[[xX]\] /.test(line);
-                                        const label = line.replace(/^- \[[ xX]\] /, '');
-                                        return (
-                                            <label key={idx} className="flex items-center gap-2 cursor-pointer py-0.5">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={checked}
-                                                    onChange={() => handleToggleChecklistLine(idx)}
-                                                    className="w-4 h-4 rounded border-border-hover cursor-pointer"
-                                                />
-                                                <span className={checked ? 'line-through text-text-muted' : ''}>
-                                                    {renderInlineMarkdown(label)}
-                                                </span>
-                                            </label>
-                                        );
-                                    }
-                                    if (/^- /.test(line)) {
-                                        return (
-                                            <div key={idx} className="flex items-start gap-2 pl-2">
-                                                <span className="text-text-muted">•</span>
-                                                <span>{renderInlineMarkdown(line.slice(2))}</span>
-                                            </div>
-                                        );
-                                    }
-                                    if (/^\d+\. /.test(line)) {
-                                        const numMatch = line.match(/^(\d+)\. (.*)$/);
-                                        if (numMatch) {
-                                            return (
-                                                <div key={idx} className="flex items-start gap-2 pl-2">
-                                                    <span className="text-text-muted font-medium">{numMatch[1]}.</span>
-                                                    <span>{renderInlineMarkdown(numMatch[2])}</span>
-                                                </div>
-                                            );
-                                        }
-                                    }
-                                    if (!line.trim()) {
-                                        return <div key={idx} className="h-2" />;
-                                    }
-                                    return <p key={idx}>{renderInlineMarkdown(line)}</p>;
-                                })
-                            ) : (
-                                <p className="text-text-muted italic">Nothing to preview yet. Switch to Edit to start writing.</p>
-                            )}
+                        <div className="min-h-[220px]">
+                            <NoteMarkdownPreview
+                                content={note.content}
+                                onToggleChecklistLine={handleToggleChecklistLine}
+                                emptyMessage="Nothing to preview yet. Switch to Edit to start writing."
+                            />
                         </div>
                     ) : (
                         <textarea

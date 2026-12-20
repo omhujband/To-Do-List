@@ -3,6 +3,7 @@ import { Pin, Copy, Archive, ArchiveRestore, Trash2, Pencil } from 'lucide-react
 import { clsx } from 'clsx';
 import type { Note } from '../../types/notes';
 import { NOTE_COLORS, formatNoteDate } from '../../utils/notes';
+import { NoteMarkdownPreview } from './NoteMarkdownPreview';
 
 interface NoteCardProps {
     note: Note;
@@ -24,7 +25,6 @@ export const NoteCard: React.FC<NoteCardProps> = ({
     const [confirmDelete, setConfirmDelete] = useState(false);
     const colorMeta = NOTE_COLORS.find((c) => c.id === note.color) ?? NOTE_COLORS[0];
     const displayTitle = note.title.trim() || 'Untitled Note';
-    const previewText = note.content.trim() || 'No content yet...';
 
     return (
         <article
@@ -61,9 +61,13 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                     )}
                 </div>
 
-                <p className="text-sm text-text-muted line-clamp-4 whitespace-pre-line break-words mb-4">
-                    {previewText}
-                </p>
+                <div className="mb-4">
+                    <NoteMarkdownPreview
+                        content={note.content}
+                        compact
+                        emptyMessage="No content yet..."
+                    />
+                </div>
 
                 {note.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-3">
