@@ -1,11 +1,11 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import type { BoardState, Workspace, Section, Card, Subtask } from '../types';
 import {
-    CORRUPTED_BACKUP_KEY,
-    LOCAL_STORAGE_KEY,
     defaultState,
-    parseSavedBoardState,
+    loadBoardStateFromStorage,
+    saveBoardStateToStorage,
 } from '../utils/storage';
+import { generateId } from '../utils/id';
 
 type BoardContextType = {
     state: BoardState;
@@ -53,41 +53,8 @@ type BoardContextType = {
 
 const BoardContext = createContext<BoardContextType | undefined>(undefined);
 
-function generateId() {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-        return crypto.randomUUID();
-    }
-    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-        const bytes = new Uint8Array(16);
-        crypto.getRandomValues(bytes);
-        bytes[6] = (bytes[6] & 0x0f) | 0x40;
-        bytes[8] = (bytes[8] & 0x3f) | 0x80;
-        const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-    }
-    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 11)}-${Math.random().toString(36).slice(2, 11)}`;
-}
-
 export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [initialLoad] = useState(() => {
-        try {
-            const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-            const result = parseSavedBoardState(saved);
-            if (result.corrupted && saved) {
-                console.error('Failed to parse local storage data; preserving backup.');
-                try {
-                    localStorage.setItem(CORRUPTED_BACKUP_KEY, saved);
-                } catch {
-                    // Ignore backup write errors
-                }
-            }
-            return result;
-        } catch (err) {
-            console.error('Failed to read local storage data', err);
-            return { state: defaultState, corrupted: false };
-        }
-    });
-
+    const [initialLoad] = useState(() => loadBoardStateFromStorage());
     const [state, setState] = useState<BoardState>(initialLoad.state);
     const skipInitialPersistRef = useRef(initialLoad.corrupted);
 
@@ -96,20 +63,16 @@ export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             skipInitialPersistRef.current = false;
             return;
         }
-        try {
-            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-            console.error('Failed to save local storage data', err);
-        }
+        saveBoardStateToStorage(state);
     }, [state]);
 
-    const setTheme = (theme: string) => {
+    const setTheme = useCallback((theme: string) => {
         setState(prev => ({ ...prev, theme }));
-    };
+    }, []);
 
-    const clearAllData = () => {
-        setState(prev => ({ ...defaultState, theme: prev.theme })); // Keep the theme, reset everything else
-    };
+    const clearAllData = useCallback(() => {
+        setState(prev => ({ ...defaultState, theme: prev.theme }));
+    }, []);
 
     const updateWorkspace = useCallback((workspaceId: string, updater: (w: Workspace) => Workspace) => {
         setState((prev) => ({
@@ -130,6 +93,13 @@ export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const updateCard = useCallback(
         (workspaceId: string, sectionId: string, cardId: string, updater: (c: Card) => Card) => {
+            if (workspaceId === 'global') {
+                setState(prev => ({
+                    ...prev,
+                    globalTasks: (prev.globalTasks || []).map(t => (t.id === cardId ? updater(t) : t)),
+                }));
+                return;
+            }
             updateSection(workspaceId, sectionId, (s) => ({
                 ...s,
                 cards: s.cards.map((c) => (c.id === cardId ? updater(c) : c)),
@@ -139,80 +109,72 @@ export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
 
     // --- Workspaces ---
-    const createWorkspace = (title: string) => {
-        const newWorkspace: Workspace = { id: `ws-${generateId()}`, title, sections: [] };
+    const createWorkspace = useCallback((title: string) => {
+        const newWorkspace: Workspace = { id: generateId('ws'), title, sections: [] };
         setState((prev) => ({
             ...prev,
             workspaces: [...prev.workspaces, newWorkspace],
         }));
-    };
+    }, []);
 
-    const renameWorkspace = (id: string, newTitle: string) => {
+    const renameWorkspace = useCallback((id: string, newTitle: string) => {
         updateWorkspace(id, (w) => ({ ...w, title: newTitle }));
-    };
+    }, [updateWorkspace]);
 
-    const deleteWorkspace = (id: string) => {
+    const deleteWorkspace = useCallback((id: string) => {
         setState((prev) => ({
             ...prev,
             workspaces: prev.workspaces.filter((w) => w.id !== id),
             activeWorkspaceId: prev.activeWorkspaceId === id ? null : prev.activeWorkspaceId,
         }));
-    };
+    }, []);
 
-    const openWorkspace = (id: string | null) => {
+    const openWorkspace = useCallback((id: string | null) => {
         setState((prev) => ({ ...prev, activeWorkspaceId: id }));
-    };
+    }, []);
 
     // --- Sections ---
-    const createSection = (workspaceId: string, title: string) => {
-        const newSection: Section = { id: `sec-${generateId()}`, title, cards: [] };
+    const createSection = useCallback((workspaceId: string, title: string) => {
+        const newSection: Section = { id: generateId('sec'), title, cards: [] };
         updateWorkspace(workspaceId, (w) => ({ ...w, sections: [...w.sections, newSection] }));
-    };
+    }, [updateWorkspace]);
 
-    const renameSection = (workspaceId: string, sectionId: string, newTitle: string) => {
+    const renameSection = useCallback((workspaceId: string, sectionId: string, newTitle: string) => {
         updateSection(workspaceId, sectionId, (s) => ({ ...s, title: newTitle }));
-    };
+    }, [updateSection]);
 
-    const deleteSection = (workspaceId: string, sectionId: string) => {
+    const deleteSection = useCallback((workspaceId: string, sectionId: string) => {
         updateWorkspace(workspaceId, (w) => ({
             ...w,
             sections: w.sections.filter((s) => s.id !== sectionId),
         }));
-    };
+    }, [updateWorkspace]);
 
-    const reorderSections = (workspaceId: string, newSections: Section[]) => {
+    const reorderSections = useCallback((workspaceId: string, newSections: Section[]) => {
         updateWorkspace(workspaceId, (w) => ({ ...w, sections: newSections }));
-    };
+    }, [updateWorkspace]);
 
     // --- Global Tasks ---
-    const createGlobalTask = (title: string) => {
-        const newCard: Card = { id: `g-card-${generateId()}`, title, subtasks: [] };
+    const createGlobalTask = useCallback((title: string) => {
+        const newCard: Card = { id: generateId('g-card'), title, subtasks: [] };
         setState(prev => ({ ...prev, globalTasks: [...(prev.globalTasks || []), newCard] }));
-    };
+    }, []);
 
     // --- Cards ---
-    const createCard = (workspaceId: string, sectionId: string, title: string) => {
-        const newCard: Card = { id: `card-${generateId()}`, title, subtasks: [] };
+    const createCard = useCallback((workspaceId: string, sectionId: string, title: string) => {
+        const newCard: Card = { id: generateId('card'), title, subtasks: [] };
         updateSection(workspaceId, sectionId, (s) => ({ ...s, cards: [...s.cards, newCard] }));
-    };
+    }, [updateSection]);
 
-    const renameCard = (workspaceId: string, sectionId: string, cardId: string, newTitle: string) => {
-        if (workspaceId === 'global') {
-            setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).map(t => t.id === cardId ? { ...t, title: newTitle } : t) }));
-            return;
-        }
+    const renameCard = useCallback((workspaceId: string, sectionId: string, cardId: string, newTitle: string) => {
         updateCard(workspaceId, sectionId, cardId, (c) => ({ ...c, title: newTitle }));
-    };
+    }, [updateCard]);
 
-    const updateCardDescription = (workspaceId: string, sectionId: string, cardId: string, description: string) => {
-        if (workspaceId === 'global') {
-            setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).map(t => t.id === cardId ? { ...t, description } : t) }));
-            return;
-        }
+    const updateCardDescription = useCallback((workspaceId: string, sectionId: string, cardId: string, description: string) => {
         updateCard(workspaceId, sectionId, cardId, (c) => ({ ...c, description }));
-    };
+    }, [updateCard]);
 
-    const deleteCard = (workspaceId: string, sectionId: string, cardId: string) => {
+    const deleteCard = useCallback((workspaceId: string, sectionId: string, cardId: string) => {
         if (workspaceId === 'global') {
             setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).filter(t => t.id !== cardId) }));
             return;
@@ -221,13 +183,13 @@ export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ...s,
             cards: s.cards.filter((c) => c.id !== cardId),
         }));
-    };
+    }, [updateSection]);
 
-    const updateCardsWithinSection = (workspaceId: string, sectionId: string, newCards: Card[]) => {
+    const updateCardsWithinSection = useCallback((workspaceId: string, sectionId: string, newCards: Card[]) => {
         updateSection(workspaceId, sectionId, (s) => ({ ...s, cards: newCards }));
-    };
+    }, [updateSection]);
 
-    const moveCardBetweenSections = (
+    const moveCardBetweenSections = useCallback((
         workspaceId: string,
         activeSectionId: string,
         overSectionId: string,
@@ -242,93 +204,97 @@ export const BoardProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             });
             return { ...w, sections: newSections };
         });
-    };
+    }, [updateWorkspace]);
 
     // --- Subtasks ---
-    const createSubtask = (workspaceId: string, sectionId: string, cardId: string, title: string) => {
-        const newSubtask: Subtask = { id: `sub-${generateId()}`, title, completed: false };
-        if (workspaceId === 'global') {
-            setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).map(t => t.id === cardId ? { ...t, subtasks: [...t.subtasks, newSubtask] } : t) }));
-            return;
-        }
+    const createSubtask = useCallback((workspaceId: string, sectionId: string, cardId: string, title: string) => {
+        const newSubtask: Subtask = { id: generateId('sub'), title, completed: false };
         updateCard(workspaceId, sectionId, cardId, (c) => ({
             ...c,
             subtasks: [...c.subtasks, newSubtask],
         }));
-    };
+    }, [updateCard]);
 
-    const renameSubtask = (workspaceId: string, sectionId: string, cardId: string, subtaskId: string, newTitle: string) => {
-        if (workspaceId === 'global') {
-            setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).map(t => t.id === cardId ? { ...t, subtasks: t.subtasks.map(sub => sub.id === subtaskId ? { ...sub, title: newTitle } : sub) } : t) }));
-            return;
-        }
+    const renameSubtask = useCallback((workspaceId: string, sectionId: string, cardId: string, subtaskId: string, newTitle: string) => {
         updateCard(workspaceId, sectionId, cardId, (c) => ({
             ...c,
             subtasks: c.subtasks.map((sub) => (sub.id === subtaskId ? { ...sub, title: newTitle } : sub)),
         }));
-    };
+    }, [updateCard]);
 
-    const updateSubtaskDescription = (workspaceId: string, sectionId: string, cardId: string, subtaskId: string, description: string) => {
-        if (workspaceId === 'global') {
-            setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).map(t => t.id === cardId ? { ...t, subtasks: t.subtasks.map(sub => sub.id === subtaskId ? { ...sub, description } : sub) } : t) }));
-            return;
-        }
+    const updateSubtaskDescription = useCallback((workspaceId: string, sectionId: string, cardId: string, subtaskId: string, description: string) => {
         updateCard(workspaceId, sectionId, cardId, (c) => ({
             ...c,
             subtasks: c.subtasks.map((sub) => (sub.id === subtaskId ? { ...sub, description } : sub)),
         }));
-    };
+    }, [updateCard]);
 
-    const deleteSubtask = (workspaceId: string, sectionId: string, cardId: string, subtaskId: string) => {
-        if (workspaceId === 'global') {
-            setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).map(t => t.id === cardId ? { ...t, subtasks: t.subtasks.filter(sub => sub.id !== subtaskId) } : t) }));
-            return;
-        }
+    const deleteSubtask = useCallback((workspaceId: string, sectionId: string, cardId: string, subtaskId: string) => {
         updateCard(workspaceId, sectionId, cardId, (c) => ({
             ...c,
             subtasks: c.subtasks.filter((sub) => sub.id !== subtaskId),
         }));
-    };
+    }, [updateCard]);
 
-    const toggleSubtaskComplete = (workspaceId: string, sectionId: string, cardId: string, subtaskId: string) => {
-        if (workspaceId === 'global') {
-            setState(prev => ({ ...prev, globalTasks: (prev.globalTasks || []).map(t => t.id === cardId ? { ...t, subtasks: t.subtasks.map(sub => sub.id === subtaskId ? { ...sub, completed: !sub.completed } : sub) } : t) }));
-            return;
-        }
+    const toggleSubtaskComplete = useCallback((workspaceId: string, sectionId: string, cardId: string, subtaskId: string) => {
         updateCard(workspaceId, sectionId, cardId, (c) => ({
             ...c,
             subtasks: c.subtasks.map((sub) => (sub.id === subtaskId ? { ...sub, completed: !sub.completed } : sub)),
         }));
-    };
+    }, [updateCard]);
+
+    const contextValue = useMemo<BoardContextType>(() => ({
+        state,
+        setTheme,
+        clearAllData,
+        createWorkspace,
+        renameWorkspace,
+        deleteWorkspace,
+        openWorkspace,
+        createSection,
+        renameSection,
+        deleteSection,
+        reorderSections,
+        createCard,
+        renameCard,
+        updateCardDescription,
+        deleteCard,
+        updateCardsWithinSection,
+        moveCardBetweenSections,
+        createGlobalTask,
+        createSubtask,
+        renameSubtask,
+        updateSubtaskDescription,
+        deleteSubtask,
+        toggleSubtaskComplete,
+    }), [
+        state,
+        setTheme,
+        clearAllData,
+        createWorkspace,
+        renameWorkspace,
+        deleteWorkspace,
+        openWorkspace,
+        createSection,
+        renameSection,
+        deleteSection,
+        reorderSections,
+        createCard,
+        renameCard,
+        updateCardDescription,
+        deleteCard,
+        updateCardsWithinSection,
+        moveCardBetweenSections,
+        createGlobalTask,
+        createSubtask,
+        renameSubtask,
+        updateSubtaskDescription,
+        deleteSubtask,
+        toggleSubtaskComplete,
+    ]);
 
     return (
-        <BoardContext.Provider
-            value={{
-                state,
-                setTheme,
-                clearAllData,
-                createWorkspace,
-                renameWorkspace,
-                deleteWorkspace,
-                openWorkspace,
-                createSection,
-                renameSection,
-                deleteSection,
-                reorderSections,
-                createCard,
-                renameCard,
-                updateCardDescription,
-                deleteCard,
-                updateCardsWithinSection,
-                moveCardBetweenSections,
-                createGlobalTask,
-                createSubtask,
-                renameSubtask,
-                updateSubtaskDescription,
-                deleteSubtask,
-                toggleSubtaskComplete,
-            }}
-        >
+        <BoardContext.Provider value={contextValue}>
             {children}
         </BoardContext.Provider>
     );
